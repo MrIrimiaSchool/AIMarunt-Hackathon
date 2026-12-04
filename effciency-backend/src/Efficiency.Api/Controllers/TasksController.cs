@@ -35,8 +35,8 @@ public sealed class TasksController(ITaskService taskService) : ControllerBase
     }
 
     /// <summary>
-    /// Delegates the task: its holder (or the Owner, at any time) hands it to a lower role in the task's group,
-    /// at most 3 times per task.
+    /// Delegates the task to a lower role in the task's group, at most 3 times per task. Allowed for the holder,
+    /// the Owner, and anyone in the group whose role there is higher than the holder's. Never sideways.
     /// Members cannot delegate.
     /// </summary>
     [HttpPut("{id:int}/assignee")]

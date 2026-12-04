@@ -50,8 +50,9 @@ public sealed class TaskItem : IEntity
     public Member Holder => Assignee ?? CreatedBy;
 
     /// <summary>
-    /// Hands the task from <paramref name="from"/> (its holder) to <paramref name="to"/>, who must be in the
-    /// task's group with a lower role than <paramref name="from"/>.
+    /// Hands the task from <paramref name="from"/> to <paramref name="to"/>, who must be in the task's group with a
+    /// lower role than <paramref name="from"/>. <paramref name="from"/> is the holder, the Owner, or a member of the
+    /// group whose role there is higher than the holder's. Nobody delegates sideways.
     /// </summary>
     public void DelegateTo(Member from, Member to, DateTimeOffset delegatedAt)
     {
@@ -60,13 +61,15 @@ public sealed class TaskItem : IEntity
             throw new DomainException("A completed task cannot be delegated.");
         }
 
-        if (from.Id != Holder.Id && !from.IsOwner)
-        {
-            throw new ForbiddenException("Only the member who holds the task, or the Owner, can delegate it.");
-        }
-
         var fromRank = from.RankIn(Group.Id)
             ?? throw new ForbiddenException("You can only delegate tasks of your own group.");
+
+        var holderRank = Holder.RankIn(Group.Id) ?? AccessRole.Member;
+        if (from.Id != Holder.Id && fromRank <= holderRank)
+        {
+            throw new ForbiddenException("You can only delegate tasks held by a lower role than yours.");
+        }
+
         if (fromRank == AccessRole.Member)
         {
             throw new ForbiddenException("Members cannot delegate tasks.");
