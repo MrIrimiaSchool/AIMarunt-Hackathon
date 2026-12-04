@@ -3,6 +3,7 @@ package com.example.efficiency.ui.owner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.efficiency.data.remote.GroupDto
+import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.repository.GroupRepository
 import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.ui.common.InputLimits
@@ -24,7 +25,7 @@ data class CreateGroupForm(
     val canSave: Boolean get() = name.isNotBlank() && !isSaving
 }
 
-data class GroupSummary(val group: GroupDto, val memberCount: Int)
+data class GroupSummary(val group: GroupDto, val members: List<MemberDto>)
 
 data class GroupsUiState(
     val groups: LoadState<List<GroupSummary>> = LoadState.Loading,
@@ -104,7 +105,7 @@ class GroupsViewModel(
                 .mapCatching { groups -> groups to memberRepository.getMembers().getOrThrow() }
                 .onSuccess { (groups, members) ->
                     val summaries = groups.map { group ->
-                        GroupSummary(group, members.count { member -> member.groups.any { it.groupId == group.id } })
+                        GroupSummary(group, members.filter { member -> member.groups.any { it.groupId == group.id } })
                     }
                     val totalMembers = members.count { it.groups.isNotEmpty() }
                     _uiState.update { it.copy(groups = LoadState.Success(summaries), totalMembers = totalMembers) }

@@ -6,8 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace Efficiency.Api.Controllers;
 
 /// <summary>
-/// The logged-in member's notifications. The mobile app polls <c>unread-count</c> every few seconds and loads
-/// the list when the count goes up.
+/// The logged-in member's notifications. New ones are pushed in real time through
+/// <see cref="Notifications.NotificationsHub"/>; these endpoints give the list, the unread count and mark them read.
 /// </summary>
 [ApiController]
 [Route("api/notifications")]

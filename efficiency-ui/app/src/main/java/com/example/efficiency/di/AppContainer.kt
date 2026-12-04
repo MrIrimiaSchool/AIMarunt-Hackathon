@@ -10,6 +10,7 @@ import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.data.repository.NotificationRepository
 import com.example.efficiency.data.repository.TaskRepository
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.data.settings.ThemePreferences
 import com.example.efficiency.notifications.SystemNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ class AppContainer(context: Context) {
     }
 
     val sessionManager = SessionManager()
+    val themePreferences = ThemePreferences(context)
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(sessionManager))
@@ -50,10 +52,17 @@ class AppContainer(context: Context) {
     val memberRepository = MemberRepository(api, errorMessageMapper)
     val groupRepository = GroupRepository(api, errorMessageMapper)
 
-    /** Lives as long as the app process, so polling keeps running while the app is in the background. */
+    /** Lives as long as the app process, so the notification connection stays open in the background. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val systemNotifier = SystemNotifier(context)
-    val notificationRepository =
-        NotificationRepository(api, errorMessageMapper, sessionManager, systemNotifier, applicationScope)
+    val notificationRepository = NotificationRepository(
+        api = api,
+        errors = errorMessageMapper,
+        sessionManager = sessionManager,
+        systemNotifier = systemNotifier,
+        json = json,
+        hubUrl = "${BASE_URL}hubs/notifications",
+        scope = applicationScope,
+    )
 }

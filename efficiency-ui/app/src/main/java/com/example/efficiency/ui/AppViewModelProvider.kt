@@ -36,6 +36,7 @@ object AppViewModelProvider {
                 savedStateHandle = createSavedStateHandle(),
                 taskRepository = container.taskRepository,
                 groupRepository = container.groupRepository,
+                memberRepository = container.memberRepository,
                 sessionManager = container.sessionManager,
             )
         }
@@ -59,7 +60,13 @@ object AppViewModelProvider {
             )
         }
         initializer { GroupsViewModel(appContainer().groupRepository, appContainer().memberRepository) }
-        initializer { GroupDetailsViewModel(createSavedStateHandle(), appContainer().groupRepository) }
+        initializer {
+            GroupDetailsViewModel(
+                createSavedStateHandle(),
+                appContainer().groupRepository,
+                appContainer().taskRepository,
+            )
+        }
     }
 }
 

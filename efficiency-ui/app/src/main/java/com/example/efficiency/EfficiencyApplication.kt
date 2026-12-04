@@ -12,6 +12,6 @@ class EfficiencyApplication : Application() {
         super.onCreate()
         container = AppContainer(this)
         container.systemNotifier.createChannel()
-        container.notificationRepository.startPolling()
+        container.notificationRepository.start()
     }
 }

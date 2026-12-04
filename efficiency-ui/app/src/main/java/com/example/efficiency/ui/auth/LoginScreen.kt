@@ -54,7 +54,9 @@ import com.example.efficiency.ui.theme.AuthBackground
 import com.example.efficiency.ui.theme.AuthFieldBorder
 import com.example.efficiency.ui.theme.AuthTextMuted
 import com.example.efficiency.ui.theme.BrandAmber
-import com.example.efficiency.ui.theme.BrandNavy
+import com.example.efficiency.ui.theme.AuthButton
+import com.example.efficiency.ui.theme.AuthField
+import com.example.efficiency.ui.theme.AuthInk
 import com.example.efficiency.ui.theme.EfficiencyTheme
 
 private val FieldShape = RoundedCornerShape(12.dp)
@@ -109,7 +111,7 @@ fun LoginScreen(
             text = stringResource(R.string.login_welcome),
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
-            color = BrandNavy,
+            color = AuthInk,
         )
         Spacer(Modifier.height(4.dp))
         Text(
@@ -172,7 +174,7 @@ fun LoginScreen(
 fun Wordmark(modifier: Modifier = Modifier) {
     Text(
         text = buildAnnotatedString {
-            withStyle(SpanStyle(color = BrandNavy)) { append(stringResource(R.string.wordmark)) }
+            withStyle(SpanStyle(color = AuthInk)) { append(stringResource(R.string.wordmark)) }
             withStyle(SpanStyle(color = BrandAmber)) { append(".") }
         },
         fontSize = 36.sp,
@@ -184,18 +186,18 @@ fun Wordmark(modifier: Modifier = Modifier) {
 
 @Composable
 private fun loginFieldColors(): TextFieldColors = OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = Color.White,
-    unfocusedContainerColor = Color.White,
-    disabledContainerColor = Color.White,
-    focusedBorderColor = BrandNavy,
+    focusedContainerColor = AuthField,
+    unfocusedContainerColor = AuthField,
+    disabledContainerColor = AuthField,
+    focusedBorderColor = AuthInk,
     unfocusedBorderColor = AuthFieldBorder,
-    focusedLeadingIconColor = BrandNavy,
+    focusedLeadingIconColor = AuthInk,
     unfocusedLeadingIconColor = AuthTextMuted,
-    focusedTrailingIconColor = BrandNavy,
+    focusedTrailingIconColor = AuthInk,
     unfocusedTrailingIconColor = AuthTextMuted,
-    cursorColor = BrandNavy,
-    focusedTextColor = BrandNavy,
-    unfocusedTextColor = BrandNavy,
+    cursorColor = AuthInk,
+    focusedTextColor = AuthInk,
+    unfocusedTextColor = AuthInk,
     focusedPlaceholderColor = AuthTextMuted,
     unfocusedPlaceholderColor = AuthTextMuted,
 )
@@ -237,9 +239,9 @@ private fun PrimaryButton(
         enabled = enabled,
         shape = FieldShape,
         colors = ButtonDefaults.buttonColors(
-            containerColor = BrandNavy,
+            containerColor = AuthButton,
             contentColor = Color.White,
-            disabledContainerColor = BrandNavy.copy(alpha = 0.35f),
+            disabledContainerColor = AuthButton.copy(alpha = 0.35f),
             disabledContentColor = Color.White,
         ),
         modifier = Modifier.fillMaxWidth().height(52.dp),

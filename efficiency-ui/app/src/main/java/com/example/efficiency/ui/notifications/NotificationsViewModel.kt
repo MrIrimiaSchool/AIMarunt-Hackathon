@@ -36,7 +36,7 @@ class NotificationsViewModel(
     private var loadJob: Job? = null
 
     init {
-        // While the screen is open, a notification found by the background polling shows up here too.
+        // While the screen is open, a notification pushed by the server (SignalR) shows up here too.
         viewModelScope.launch {
             var lastCount = notificationRepository.unreadCount.value
             notificationRepository.unreadCount.collect { count ->

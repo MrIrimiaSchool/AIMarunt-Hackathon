@@ -27,24 +27,17 @@
     <string name="char_counter">%1$d / %2$d</string>
     <string name="save">Salvează</string>
 
-    <string name="task_details_title">Detalii task</string>
-    <string name="section_description">Descriere</string>
     <string name="section_created_at">Creat la</string>
-    <string name="section_assignee">Atribuit</string>
     <string name="assign">Atribuie</string>
     <string name="delegate">Delegă</string>
     <string name="field_assignee">Atribuie lui (opțional)</string>
     <string name="start_work">Începe lucrul</string>
     <string name="assign_before_start">Atribuie task-ul înainte să îl începi</string>
     <string name="mark_done">Marchează finalizat</string>
-    <string name="task_done">Task finalizat ✓</string>
+    <string name="task_done">Task finalizat</string>
     <string name="choose_assignee">Alege cui delegi task-ul</string>
     <string name="delegate_none">Nu ai cui delega: nimeni din grup nu are un rol mai mic decât al tău.</string>
     <string name="section_group">Grup</string>
-    <string name="section_created_by">Creat de</string>
-    <string name="section_delegations">Delegări</string>
-    <string name="delegation_step">%1$d. %2$s → %3$s</string>
-    <string name="delegations_remaining">Delegări rămase: %1$d</string>
 
     <string name="group_humans">Oameni</string>
     <string name="group_agents">Agenți AI</string>
@@ -105,7 +98,6 @@
     <string name="role_manager">Manager</string>
     <string name="role_team_lead">Team Lead</string>
     <string name="role_member">Member</string>
-    <string name="role_section">%1$s (%2$d)</string>
     <string name="member_role_line">%1$s · %2$s</string>
 
     <string name="field_group">Grup</string>
@@ -166,4 +158,26 @@
         <item quantity="few">%1$d membri</item>
         <item quantity="other">%1$d membri</item>
     </plurals>
+    <string name="more_count">+%1$d</string>
+    <string name="group_led_by">Condus de %1$s, %2$s</string>
+    <string name="group_led_by_more">Condus de %1$s și încă %2$d</string>
+    <string name="group_no_lead">Fără coordonator încă</string>
+    <string name="stat_people">Oameni</string>
+    <string name="stat_agents">Agenți AI</string>
+    <string name="stat_active_tasks">Task-uri active</string>
+    <string name="also_in">Și în %1$s</string>
+    <string name="section_chain">Lanțul de delegare</string>
+    <string name="chain_created">A creat task-ul · %1$s</string>
+    <string name="chain_delegated_by">De la %1$s · %2$s</string>
+    <string name="holder_now">Lucrează acum</string>
+    <string name="holder_done">A finalizat</string>
+    <string name="chain_unassigned">Neatribuit</string>
+    <string name="chain_unassigned_hint">Așteaptă să fie atribuit cuiva din grup</string>
+    <string name="delegations_used">%1$d/%2$d</string>
+    <string name="cd_theme">Temă</string>
+    <string name="theme_system">Ca sistemul</string>
+    <string name="theme_light">Luminoasă</string>
+    <string name="theme_dark">Întunecată</string>
+    <string name="section_account">Date de cont</string>
+    <string name="create_user_action">Creează utilizatorul</string>
 </resources>

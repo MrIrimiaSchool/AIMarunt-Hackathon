@@ -1,9 +1,12 @@
 ﻿using Efficiency.Api.Configuration;
+using System.Text.Json.Serialization;
 using Efficiency.Api.Logging;
+using Efficiency.Api.Notifications;
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Logging;
 using Efficiency.Domain.Services;
 using FluentValidation;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Efficiency.Api;
@@ -17,6 +20,22 @@ public static class DependencyInjection
         services.AddScoped<IMemberService, MemberService>();
         services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<INotificationService, NotificationService>();
+
+        return services;
+    }
+
+    /// <summary>
+    /// SignalR for real-time notifications: enums travel as names (like in the REST API), each connection is
+    /// identified by the member id in its token, and saved notifications are pushed through the hub.
+    /// </summary>
+    public static IServiceCollection AddRealTimeNotifications(this IServiceCollection services)
+    {
+        services.AddSignalR()
+            .AddJsonProtocol(options =>
+                options.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
+        services.AddSingleton<IUserIdProvider, MemberUserIdProvider>();
+        services.AddScoped<INotificationPublisher, SignalRNotificationPublisher>();
 
         return services;
     }

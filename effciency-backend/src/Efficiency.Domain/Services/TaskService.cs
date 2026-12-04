@@ -14,7 +14,8 @@ public sealed class TaskService(
     IGroupRepository groups,
     TimeProvider clock,
     ILogger<TaskService> logger,
-    INotificationRepository notifications) : ITaskService
+    INotificationRepository notifications,
+    INotificationPublisher notificationPublisher) : ITaskService
 {
     private readonly ILogger<TaskService> _logger = logger;
 
@@ -130,6 +131,7 @@ public sealed class TaskService(
         if (completed.Count > 0)
         {
             await notifications.AddRangeAsync(completed, cancellationToken);
+            await notificationPublisher.PublishAsync(completed, cancellationToken);
         }
     }
 
