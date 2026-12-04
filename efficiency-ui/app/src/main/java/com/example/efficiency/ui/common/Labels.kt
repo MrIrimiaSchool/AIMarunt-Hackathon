@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.example.efficiency.R
+import com.example.efficiency.data.remote.AccessRole
 import com.example.efficiency.data.remote.MemberType
 import com.example.efficiency.data.remote.TaskPriority
 import com.example.efficiency.data.remote.TaskStatus
@@ -46,3 +47,11 @@ fun formatCreatedAt(isoDateTime: String): String =
             .atZoneSameInstant(ZoneId.systemDefault())
             .format(createdAtFormatter)
     }.getOrDefault(isoDateTime)
+
+@StringRes
+fun AccessRole.labelRes(): Int = when (this) {
+    AccessRole.Owner -> R.string.role_owner
+    AccessRole.Manager -> R.string.role_manager
+    AccessRole.TeamLead -> R.string.role_team_lead
+    AccessRole.Member -> R.string.role_member
+}

@@ -28,8 +28,9 @@ public sealed class GroupService(IGroupRepository groups, IMemberRepository memb
     public async Task<IReadOnlyList<Member>> GetMembersAsync(
         int actorId, int groupId, CancellationToken cancellationToken = default)
     {
-        await GetByIdAsync(actorId, groupId, cancellationToken);
-        return await members.GetInGroupsAsync([groupId], cancellationToken);
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        EnsureCanSee(actor, await GetRequiredAsync(groupId, cancellationToken));
+        return (await members.GetInGroupsAsync([groupId], cancellationToken)).Where(actor.CanSee).ToList();
     }
 
     public async Task<Group> CreateAsync(

@@ -3,6 +3,8 @@
 
     <string name="nav_tasks">Task-uri</string>
     <string name="nav_team">Echipa</string>
+    <string name="nav_dashboard">Panou</string>
+    <string name="nav_groups">Grupuri</string>
 
     <string name="tasks_title">Task-uri</string>
     <string name="filter_all">Toate</string>
@@ -30,12 +32,19 @@
     <string name="section_created_at">Creat la</string>
     <string name="section_assignee">Atribuit</string>
     <string name="assign">Atribuie</string>
-    <string name="change_assignee">Schimbă</string>
+    <string name="delegate">Delegă</string>
+    <string name="field_assignee">Atribuie lui (opțional)</string>
     <string name="start_work">Începe lucrul</string>
     <string name="assign_before_start">Atribuie task-ul înainte să îl începi</string>
     <string name="mark_done">Marchează finalizat</string>
     <string name="task_done">Task finalizat ✓</string>
-    <string name="choose_assignee">Alege cui atribui task-ul</string>
+    <string name="choose_assignee">Alege cui delegi task-ul</string>
+    <string name="delegate_none">Nu ai cui delega: nimeni din grup nu are un rol mai mic decât al tău.</string>
+    <string name="section_group">Grup</string>
+    <string name="section_created_by">Creat de</string>
+    <string name="section_delegations">Delegări</string>
+    <string name="delegation_step">%1$d. %2$s → %3$s</string>
+    <string name="delegations_remaining">Delegări rămase: %1$d</string>
 
     <string name="group_humans">Oameni</string>
     <string name="group_agents">Agenți AI</string>
@@ -70,10 +79,6 @@
     <string name="field_password">Parolă</string>
     <string name="field_email">Email</string>
     <string name="login_button">Intră în cont</string>
-    <string name="no_account">Nu ai cont?</string>
-    <string name="create_account">Creează unul</string>
-    <string name="register_title">Cont nou</string>
-    <string name="register_button">Creează contul</string>
     <plurals name="password_too_short">
         <item quantity="one">Parola trebuie să aibă cel puțin %1$d caracter.</item>
         <item quantity="few">Parola trebuie să aibă cel puțin %1$d caractere.</item>
@@ -83,4 +88,70 @@
     <string name="cd_hide_password">Ascunde parola</string>
     <string name="cd_logout">Deconectare</string>
     <string name="session_subtitle">%1$s · %2$s</string>
+
+    <string name="role_owner">Proprietar</string>
+    <string name="role_manager">Manager</string>
+    <string name="role_team_lead">Team Lead</string>
+    <string name="role_member">Membru</string>
+    <string name="role_section">%1$s (%2$d)</string>
+    <string name="member_role_line">%1$s · %2$s</string>
+
+    <string name="field_group">Grup</string>
+    <string name="field_group_role">Rol în grup</string>
+    <string name="field_access_role">Rol în organizație</string>
+    <string name="no_groups_to_create">Nu poți crea task-uri în niciun grup.</string>
+    <string name="no_groups_yet">Niciun grup încă. Creează unul din tab-ul Grupuri.</string>
+
+    <string name="dashboard_title">Panou</string>
+    <string name="create_user_title">Utilizator nou</string>
+    <string name="owner_all_groups">Ca proprietar, vede automat toate grupurile.</string>
+    <string name="group_role_hint">Rolul în grup va fi: %1$s.</string>
+
+    <string name="section_groups">Grupuri</string>
+    <string name="user_no_groups">Nu face parte din niciun grup.</string>
+    <string name="add_to_group">Adaugă în grup</string>
+    <string name="cd_remove_from_named_group">Scoate din %1$s</string>
+    <string name="already_in_all_groups">Utilizatorul e deja în toate grupurile.</string>
+    <string name="close">Închide</string>
+    <string name="cannot_change_own_role">Nu îți poți schimba propriul rol.</string>
+
+    <string name="groups_title">Grupuri</string>
+    <string name="create_group_title">Grup nou</string>
+    <string name="group_members_empty">Niciun membru în acest grup.</string>
+
+    <string name="role_team_lead_short">Lead</string>
+    <string name="role_owner_description">Acces total: utilizatori, grupuri și toate task-urile</string>
+    <string name="role_manager_description">Gestionează membrii și task-urile grupurilor sale</string>
+    <string name="role_team_lead_description">Creează și deleagă task-uri în grupul său</string>
+    <string name="role_member_description">Lucrează pe task-urile primite</string>
+    <string name="ai_badge">AI</string>
+    <string name="no_group">Fără grup</string>
+    <string name="search_users">Caută după nume sau email</string>
+    <string name="filter_all_users">Toți</string>
+    <string name="cd_filter_roles">Filtrează după rol</string>
+    <string name="cd_clear_filter">Șterge filtrul</string>
+    <string name="search_groups">Caută grup</string>
+    <string name="no_matching_groups">Niciun grup nu se potrivește</string>
+    <string name="role_filter">%1$s %2$d</string>
+    <string name="no_matching_users">Niciun utilizator nu se potrivește</string>
+    <plurals name="users_count">
+        <item quantity="one">%1$d utilizator</item>
+        <item quantity="few">%1$d utilizatori</item>
+        <item quantity="other">%1$d utilizatori</item>
+    </plurals>
+    <plurals name="agents_count">
+        <item quantity="one">%1$d agent AI</item>
+        <item quantity="few">%1$d agenți AI</item>
+        <item quantity="other">%1$d agenți AI</item>
+    </plurals>
+    <plurals name="groups_count">
+        <item quantity="one">%1$d grup</item>
+        <item quantity="few">%1$d grupuri</item>
+        <item quantity="other">%1$d grupuri</item>
+    </plurals>
+    <plurals name="members_count">
+        <item quantity="one">%1$d membru</item>
+        <item quantity="few">%1$d membri</item>
+        <item quantity="other">%1$d membri</item>
+    </plurals>
 </resources>

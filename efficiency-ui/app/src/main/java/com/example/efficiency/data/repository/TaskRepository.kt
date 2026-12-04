@@ -24,11 +24,13 @@ class TaskRepository(
         title: String,
         description: String?,
         priority: TaskPriority,
+        groupId: Int,
+        assigneeId: Int?,
     ): Result<TaskDto> =
-        errors.safeApiCall { api.createTask(CreateTaskRequest(title, description, priority)) }
+        errors.safeApiCall { api.createTask(CreateTaskRequest(title, description, priority, groupId, assigneeId)) }
 
-    suspend fun assignTask(taskId: Int, memberId: Int): Result<TaskDto> =
-        errors.safeApiCall { api.assignTask(taskId, AssignTaskRequest(memberId)) }
+    suspend fun delegateTask(taskId: Int, memberId: Int): Result<TaskDto> =
+        errors.safeApiCall { api.delegateTask(taskId, AssignTaskRequest(memberId)) }
 
     suspend fun updateStatus(taskId: Int, status: TaskStatus): Result<TaskDto> =
         errors.safeApiCall { api.updateStatus(taskId, UpdateStatusRequest(status)) }

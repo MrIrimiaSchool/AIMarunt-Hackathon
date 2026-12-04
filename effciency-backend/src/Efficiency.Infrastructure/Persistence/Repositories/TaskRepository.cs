@@ -10,8 +10,8 @@ public sealed class TaskRepository(EfficiencyDbContext db) : EfRepository<TaskIt
     protected override IQueryable<TaskItem> Query =>
         Db.Tasks
             .Include(task => task.Group)
-            .Include(task => task.CreatedBy)
-            .Include(task => task.Assignee)
+            .Include(task => task.CreatedBy).ThenInclude(member => member.Memberships)
+            .Include(task => task.Assignee).ThenInclude(member => member!.Memberships)
             .Include(task => task.Delegations).ThenInclude(delegation => delegation.From)
             .Include(task => task.Delegations).ThenInclude(delegation => delegation.To)
             .AsSplitQuery();

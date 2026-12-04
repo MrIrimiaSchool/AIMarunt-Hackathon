@@ -45,6 +45,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.efficiency.R
+import com.example.efficiency.data.remote.AccessRole
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.ui.AppViewModelProvider
@@ -56,6 +57,7 @@ import com.example.efficiency.ui.common.MessageContent
 import com.example.efficiency.ui.common.PreviewData
 import com.example.efficiency.ui.common.PriorityBadge
 import com.example.efficiency.ui.common.StatusChip
+import com.example.efficiency.ui.common.labelRes
 import com.example.efficiency.ui.theme.EfficiencyTheme
 
 @Composable
@@ -99,7 +101,7 @@ fun TasksScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { TasksTitle(memberName = state.memberName, memberRoles = state.memberRoles) },
+                title = { TasksTitle(memberName = state.memberName, memberRole = state.memberRole) },
                 actions = {
                     IconButton(onClick = onLogout) {
                         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.cd_logout))
@@ -134,12 +136,16 @@ fun TasksScreen(
 }
 
 @Composable
-private fun TasksTitle(memberName: String, memberRoles: String) {
+private fun TasksTitle(memberName: String, memberRole: AccessRole?) {
     Column {
         Text(stringResource(R.string.tasks_title))
         if (memberName.isNotEmpty()) {
             Text(
-                text = if (memberRoles.isEmpty()) memberName else stringResource(R.string.session_subtitle, memberName, memberRoles),
+                text = if (memberRole == null) {
+                    memberName
+                } else {
+                    stringResource(R.string.session_subtitle, memberName, stringResource(memberRole.labelRes()))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -198,6 +204,11 @@ private fun TaskCard(task: TaskDto, onClick: () -> Unit) {
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            Text(
+                text = task.group.name,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     text = task.title,
@@ -226,8 +237,8 @@ private fun TasksScreenPreview() {
             state = TasksUiState(
                 tasks = LoadState.Success(PreviewData.tasks),
                 canCreateTask = true,
-                memberName = "Admin",
-                memberRoles = "Admin",
+                memberName = "Owner",
+                memberRole = AccessRole.Owner,
             ),
             snackbarHostState = remember { SnackbarHostState() },
             onFilterSelected = {},

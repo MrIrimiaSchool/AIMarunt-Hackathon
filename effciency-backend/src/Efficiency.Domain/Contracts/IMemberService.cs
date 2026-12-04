@@ -9,7 +9,7 @@ namespace Efficiency.Domain.Contracts;
 /// </summary>
 public interface IMemberService
 {
-    /// <summary>The Owner sees every member; others see themselves and the members of their groups.</summary>
+    /// <summary>The Owner sees every member; others see themselves and members of their groups with the same or a lower role there.</summary>
     Task<IReadOnlyList<Member>> GetAllAsync(int actorId, CancellationToken cancellationToken = default);
 
     Task<Member> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default);
@@ -23,11 +23,19 @@ public interface IMemberService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Creates a human member that can log in, with the Member access role and no group yet: the Owner
-    /// or a group's Manager adds them to a group. The password is stored only as a salted PBKDF2 hash.
+    /// Creates a human member that can log in, with the Member access role and no group yet. Used only to
+    /// bootstrap the first Owner; there is no public sign-up. The password is stored only as a salted PBKDF2 hash.
     /// </summary>
     Task<Member> RegisterAsync(
         string name, string username, string email, string password, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Creates a human member that can log in, with the given access role. Only the Owner can do it. Everyone but
+    /// another Owner starts in <paramref name="groupId"/> with a group role equal to their access role (at most Manager).
+    /// </summary>
+    Task<Member> CreateUserAsync(
+        int actorId, string name, string username, string email, string password, AccessRole role, int? groupId,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Returns the member when the credentials match, otherwise <c>null</c>.</summary>
     Task<Member?> LoginAsync(Login login, CancellationToken cancellationToken = default);

@@ -1,5 +1,6 @@
 package com.example.efficiency.ui.common
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,11 +11,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -32,6 +35,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.efficiency.R
+import com.example.efficiency.data.remote.AccessRole
+import com.example.efficiency.data.remote.GroupDto
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.MemberType
 import com.example.efficiency.data.remote.TaskPriority
@@ -109,10 +114,12 @@ fun MemberListItem(
     member: MemberDto,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
+    supportingText: String? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
         modifier = modifier,
-        supportingContent = { Text(stringResource(member.type.labelRes())) },
+        supportingContent = { Text(supportingText ?: stringResource(member.type.labelRes())) },
         leadingContent = { MemberIcon(member.type) },
         trailingContent = if (isSelected) {
             {
@@ -122,7 +129,7 @@ fun MemberListItem(
                 )
             }
         } else {
-            null
+            trailingContent
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     ) {
@@ -220,4 +227,79 @@ fun ErrorContent(message: String, onRetry: () -> Unit, modifier: Modifier = Modi
 @Composable
 fun ButtonProgress(modifier: Modifier = Modifier) {
     CircularProgressIndicator(modifier = modifier.size(20.dp), strokeWidth = 2.dp)
+}
+
+@Composable
+fun <T> ChoiceChipsRow(
+    options: List<T>,
+    selected: T?,
+    onSelected: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        options.forEach { option ->
+            FilterChip(
+                selected = option == selected,
+                onClick = { onSelected(option) },
+                label = { Text(label(option)) },
+                enabled = enabled,
+            )
+        }
+    }
+}
+
+@Composable
+fun RoleChips(
+    roles: List<AccessRole>,
+    selected: AccessRole?,
+    onSelected: (AccessRole) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    ChoiceChipsRow(
+        options = roles,
+        selected = selected,
+        onSelected = onSelected,
+        label = { stringResource(it.labelRes()) },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun GroupChips(
+    groups: List<GroupDto>,
+    selectedId: Int?,
+    onSelected: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    ChoiceChipsRow(
+        options = groups,
+        selected = groups.firstOrNull { it.id == selectedId },
+        onSelected = { onSelected(it.id) },
+        label = { it.name },
+        modifier = modifier,
+        enabled = enabled,
+    )
+}
+
+@Composable
+fun FieldLabel(text: String, modifier: Modifier = Modifier) {
+    Text(text, style = MaterialTheme.typography.labelLarge, modifier = modifier)
+}
+
+@Composable
+fun HintText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier,
+    )
 }
