@@ -12,7 +12,7 @@ namespace Efficiency.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(IMemberService memberService, JwtTokenService tokenService) : ControllerBase
 {
-    /// <summary>Creates a human member with the default role and returns an access token.</summary>
+    /// <summary>Creates a human member with the Member access role and no group yet, and returns an access token.</summary>
     [AllowAnonymous]
     [HttpPost("register")]
     public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
@@ -42,6 +42,6 @@ public sealed class AuthController(IMemberService memberService, JwtTokenService
         var memberId = User.GetMemberId();
         return memberId is null
             ? Unauthorized()
-            : MemberResponse.From(await memberService.GetByIdAsync(memberId.Value, cancellationToken));
+            : MemberResponse.From(await memberService.GetByIdAsync(memberId.Value, memberId.Value, cancellationToken));
     }
 }

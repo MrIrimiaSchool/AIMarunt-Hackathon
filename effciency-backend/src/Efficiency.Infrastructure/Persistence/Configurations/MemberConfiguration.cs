@@ -44,14 +44,19 @@ internal sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
             .HasColumnName("password_salt")
             .HasMaxLength(Pbkdf2PasswordHasher.SaltSize);
 
-        builder.HasMany(member => member.Roles)
-            .WithMany()
-            .UsingEntity<Dictionary<string, object>>(
-                "member_roles",
-                join => join.HasOne<Role>().WithMany().HasForeignKey("role_id").OnDelete(DeleteBehavior.Cascade),
-                join => join.HasOne<Member>().WithMany().HasForeignKey("member_id").OnDelete(DeleteBehavior.Cascade),
-                join => join.HasKey("member_id", "role_id"));
+        builder.Property(member => member.AccessRole)
+            .HasColumnName("access_role")
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .IsRequired();
 
-        builder.Navigation(member => member.Roles).UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(member => member.Memberships)
+            .WithOne()
+            .HasForeignKey(GroupMembershipConfiguration.MemberIdColumn)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(member => member.Memberships).UsePropertyAccessMode(PropertyAccessMode.Field);
+
+        builder.Ignore(member => member.GroupIds);
     }
 }
