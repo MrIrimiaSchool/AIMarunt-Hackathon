@@ -1,0 +1,33 @@
+@baseUrl = http://localhost:5080
+
+GET {{baseUrl}}/api/health
+
+###
+GET {{baseUrl}}/api/members
+
+###
+POST {{baseUrl}}/api/members
+Content-Type: application/json
+
+{ "name": "Agent clasificare emailuri", "type": "Agent" }
+
+###
+GET {{baseUrl}}/api/tasks?status=ToDo
+
+###
+POST {{baseUrl}}/api/tasks
+Content-Type: application/json
+
+{ "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High" }
+
+###
+PUT {{baseUrl}}/api/tasks/1/assignee
+Content-Type: application/json
+
+{ "memberId": 2 }
+
+###
+PUT {{baseUrl}}/api/tasks/1/status
+Content-Type: application/json
+
+{ "status": "Done" }

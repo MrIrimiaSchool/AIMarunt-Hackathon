@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Efficiency.Api/Efficiency.Api.csproj" />
+    <Project Path="src/Efficiency.Domain/Efficiency.Domain.csproj" />
+    <Project Path="src/Efficiency.Infrastructure/Efficiency.Infrastructure.csproj" />
+  </Folder>
+</Solution>
