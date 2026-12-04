@@ -1,0 +1,15 @@
+# Local development database. Start with: docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: efficiency
+      POSTGRES_USER: efficiency
+      POSTGRES_PASSWORD: efficiency
+    ports:
+      - "5432:5432"
+    volumes:
+      - efficiency-pgdata:/var/lib/postgresql/data
+
+volumes:
+  efficiency-pgdata:

@@ -2,32 +2,80 @@
 
 GET {{baseUrl}}/api/health
 
+### Log in as the bootstrap Admin (SeedAdmin in appsettings.Development.json)
+# @name login
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "username": "admin", "password": "Admin123!dev" }
+
+###
+@token = {{login.response.body.accessToken}}
+
+### Register a new human member (gets the Contributor role)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "name": "Ioana Marin", "username": "ioana", "email": "ioana@example.com", "password": "Parola-sigura-1" }
+
+###
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer {{token}}
+
 ###
 GET {{baseUrl}}/api/members
+Authorization: Bearer {{token}}
 
 ###
 POST {{baseUrl}}/api/members
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "name": "Agent clasificare emailuri", "type": "Agent" }
 
 ###
+PUT {{baseUrl}}/api/members/2/roles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "roles": ["Manager"] }
+
+###
+GET {{baseUrl}}/api/roles
+Authorization: Bearer {{token}}
+
+###
+GET {{baseUrl}}/api/roles/permissions
+Authorization: Bearer {{token}}
+
+###
+POST {{baseUrl}}/api/roles
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Viewer", "description": "Read-only access.", "permissions": ["members.read", "tasks.read"] }
+
+###
 GET {{baseUrl}}/api/tasks?status=ToDo
+Authorization: Bearer {{token}}
 
 ###
 POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High" }
 
 ###
 PUT {{baseUrl}}/api/tasks/1/assignee
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "memberId": 2 }
 
 ###
 PUT {{baseUrl}}/api/tasks/1/status
+Authorization: Bearer {{token}}
 Content-Type: application/json
 
 { "status": "Done" }
