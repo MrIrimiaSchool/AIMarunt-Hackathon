@@ -3,6 +3,18 @@ package com.example.efficiency.ui.navigation
 import kotlinx.serialization.Serializable
 
 @Serializable
+data object AuthGraph
+
+@Serializable
+data object MainGraph
+
+@Serializable
+data object LoginDestination
+
+@Serializable
+data object RegisterDestination
+
+@Serializable
 data object TasksDestination
 
 @Serializable

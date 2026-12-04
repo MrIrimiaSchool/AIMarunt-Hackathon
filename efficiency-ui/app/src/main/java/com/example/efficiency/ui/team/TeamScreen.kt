@@ -89,8 +89,10 @@ fun TeamScreen(
     Scaffold(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.team_title)) }) },
         floatingActionButton = {
-            FloatingActionButton(onClick = onAddMemberClick) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_member))
+            if (state.canAddMember) {
+                FloatingActionButton(onClick = onAddMemberClick) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_member))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -163,7 +165,7 @@ private fun AddMemberDialog(
 private fun TeamScreenPreview() {
     EfficiencyTheme {
         TeamScreen(
-            state = TeamUiState(members = LoadState.Success(PreviewData.members)),
+            state = TeamUiState(members = LoadState.Success(PreviewData.members), canAddMember = true),
             snackbarHostState = remember { SnackbarHostState() },
             onRetry = {},
             onAddMemberClick = {},
