@@ -1,0 +1,41 @@
+package com.example.efficiency.data.remote
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface EfficiencyApi {
+
+    @GET("api/health")
+    suspend fun health(): HealthDto
+
+    @GET("api/members")
+    suspend fun getMembers(): List<MemberDto>
+
+    @GET("api/members/{id}")
+    suspend fun getMember(@Path("id") id: Int): MemberDto
+
+    @POST("api/members")
+    suspend fun createMember(@Body request: CreateMemberRequest): MemberDto
+
+    @GET("api/tasks")
+    suspend fun getTasks(
+        @Query("status") status: TaskStatus? = null,
+        @Query("assigneeId") assigneeId: Int? = null,
+    ): List<TaskDto>
+
+    @GET("api/tasks/{id}")
+    suspend fun getTask(@Path("id") id: Int): TaskDto
+
+    @POST("api/tasks")
+    suspend fun createTask(@Body request: CreateTaskRequest): TaskDto
+
+    @PUT("api/tasks/{id}/assignee")
+    suspend fun assignTask(@Path("id") id: Int, @Body request: AssignTaskRequest): TaskDto
+
+    @PUT("api/tasks/{id}/status")
+    suspend fun updateStatus(@Path("id") id: Int, @Body request: UpdateStatusRequest): TaskDto
+}
