@@ -91,6 +91,17 @@ public sealed class TaskItem : IEntity
     }
 
     /// <summary>
+    /// Everyone who took part in the task: its creator, every member in the delegation chain and the current
+    /// assignee, each once.
+    /// </summary>
+    public IReadOnlyList<Member> GetParticipants() =>
+        new[] { CreatedBy }
+            .Concat(_delegations.SelectMany(delegation => new[] { delegation.From, delegation.To }))
+            .Concat(Assignee is null ? [] : [Assignee])
+            .DistinctBy(member => member.Id)
+            .ToList();
+
+    /// <summary>
     /// The Owner sees every task. Everyone sees the tasks they created, hold or took part in delegating.
     /// Other members of the task's group see it when its holder has the same or a lower role there than they do.
     /// </summary>

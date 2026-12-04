@@ -9,8 +9,6 @@ public sealed class DomainExceptionHandler(
     IProblemDetailsService problemDetails,
     ILogger<DomainExceptionHandler> logger) : IExceptionHandler
 {
-    private readonly ILogger<DomainExceptionHandler> _logger = logger;
-
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -31,7 +29,7 @@ public sealed class DomainExceptionHandler(
         }
 
         // Covers the rules checked outside the services too (entities, RoleRules, Guard).
-        _logger.LogWarning(
+        logger.LogWarning(
             "{Method} {Path} answered {StatusCode}: {ExceptionType}: {Message}",
             httpContext.Request.Method, httpContext.Request.Path, problem.Status, exception.GetType().Name,
             exception.Message);

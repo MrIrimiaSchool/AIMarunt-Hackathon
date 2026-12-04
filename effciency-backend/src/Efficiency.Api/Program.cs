@@ -3,6 +3,7 @@ using Efficiency.Api;
 using Efficiency.Api.Auth;
 using Efficiency.Api.Errors;
 using Efficiency.Api.Logging;
+using Efficiency.Api.Notifications;
 using Efficiency.Infrastructure;
 using Efficiency.Infrastructure.Persistence;
 
@@ -17,6 +18,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddActivityLog();
 builder.Services.AddServices();
+builder.Services.AddRealTimeNotifications();
 builder.Services.AddJwtAuth(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddLogging(loggingBuilder =>
@@ -42,5 +44,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationsHub>(NotificationsHub.Path);
 
 await app.RunAsync();

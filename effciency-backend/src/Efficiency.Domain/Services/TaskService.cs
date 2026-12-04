@@ -13,7 +13,9 @@ public sealed class TaskService(
     IMemberRepository members,
     IGroupRepository groups,
     TimeProvider clock,
-    ILogger<TaskService> logger) : ITaskService
+    ILogger<TaskService> logger,
+    INotificationRepository notifications,
+    INotificationPublisher notificationPublisher) : ITaskService
 {
     private readonly ILogger<TaskService> _logger = logger;
 
@@ -75,6 +77,7 @@ public sealed class TaskService(
         }
 
         await tasks.AddAsync(task, cancellationToken);
+        await NotifyAssignedAsync(task, actor, cancellationToken);
         return task;
     }
 
@@ -86,6 +89,7 @@ public sealed class TaskService(
 
         task.DelegateTo(actor, await GetAssigneeAsync(memberId, cancellationToken), clock.GetUtcNow());
         await tasks.UpdateAsync(task, cancellationToken);
+        await NotifyAssignedAsync(task, actor, cancellationToken);
         return task;
     }
 
@@ -102,9 +106,54 @@ public sealed class TaskService(
             throw new ForbiddenException("Only the task's holder, the members who delegated it and the Owner can change its status.");
         }
 
+        var wasDone = task.Status == TaskItemStatus.Done;
         task.ChangeStatus(status);
         await tasks.UpdateAsync(task, cancellationToken);
+
+        if (!wasDone && task.Status == TaskItemStatus.Done)
+        {
+            await NotifyCompletedAsync(task, actor, cancellationToken);
+        }
+
         return task;
+    }
+
+    /// <summary>
+    /// Tells everyone who took part in the task that it is done, except the member who completed it.
+    /// AI agents are skipped: they cannot log in to read notifications.
+    /// </summary>
+    private async Task NotifyCompletedAsync(TaskItem task, Member completedBy, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var completed = task.GetParticipants()
+            .Where(member => member.Id != completedBy.Id && member.Type == MemberType.Human)
+            .Select(member => new Notification(member, NotificationType.TaskCompleted, task, completedBy, now))
+            .ToList();
+
+        if (completed.Count > 0)
+        {
+            await notifications.AddRangeAsync(completed, cancellationToken);
+            await notificationPublisher.PublishAsync(completed, cancellationToken);
+        }
+    }
+
+    /// <summary>
+    /// Tells the member who now holds the task that it was delegated to them. Nothing is sent when the task
+    /// is unassigned, when the holder is an AI agent, or when members delegate to themselves.
+    /// </summary>
+    private async Task NotifyAssignedAsync(TaskItem task, Member assignedBy, CancellationToken cancellationToken)
+    {
+        if (task.Assignee is not { Type: MemberType.Human } assignee || assignee.Id == assignedBy.Id)
+        {
+            return;
+        }
+
+        var assigned = new List<Notification>
+        {
+            new(assignee, NotificationType.TaskAssigned, task, assignedBy, clock.GetUtcNow()),
+        };
+        await notifications.AddRangeAsync(assigned, cancellationToken);
+        await notificationPublisher.PublishAsync(assigned, cancellationToken);
     }
 
     private async Task<TaskItem> GetVisibleAsync(Member actor, int id, CancellationToken cancellationToken)

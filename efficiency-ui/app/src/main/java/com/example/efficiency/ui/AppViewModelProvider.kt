@@ -9,6 +9,7 @@ import com.example.efficiency.EfficiencyApplication
 import com.example.efficiency.di.AppContainer
 import com.example.efficiency.ui.auth.LoginViewModel
 import com.example.efficiency.ui.createtask.CreateTaskViewModel
+import com.example.efficiency.ui.notifications.NotificationsViewModel
 import com.example.efficiency.ui.owner.CreateUserViewModel
 import com.example.efficiency.ui.owner.DashboardViewModel
 import com.example.efficiency.ui.owner.GroupDetailsViewModel
@@ -43,6 +44,7 @@ object AppViewModelProvider {
             val container = appContainer()
             TeamViewModel(container.memberRepository, container.sessionManager)
         }
+        initializer { NotificationsViewModel(appContainer().notificationRepository) }
         initializer { DashboardViewModel(appContainer().memberRepository, appContainer().authRepository) }
         initializer {
             val container = appContainer()

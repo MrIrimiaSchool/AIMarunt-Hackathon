@@ -11,6 +11,7 @@ public sealed class EfficiencyDbContext(
     public DbSet<Member> Members => Set<Member>();
     public DbSet<Group> Groups => Set<Group>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<Notification> Notifications => Set<Notification>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

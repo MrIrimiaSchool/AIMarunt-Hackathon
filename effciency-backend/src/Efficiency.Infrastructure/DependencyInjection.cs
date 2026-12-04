@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IMemberRepository, MemberRepository>();
         services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<ITaskRepository, TaskRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
 
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
 
