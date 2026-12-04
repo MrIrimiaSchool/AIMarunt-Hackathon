@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         requestLocalNetworkAccessIfNeeded()
         setContent {
             EfficiencyTheme {
-                EfficiencyApp()
+                EfficiencyApp(sessionManager = (application as EfficiencyApplication).container.sessionManager)
             }
         }
     }

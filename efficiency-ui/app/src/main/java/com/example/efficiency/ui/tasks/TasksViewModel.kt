@@ -4,7 +4,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
+import com.example.efficiency.data.repository.AuthRepository
 import com.example.efficiency.data.repository.TaskRepository
+import com.example.efficiency.data.session.Permissions
+import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.ui.common.LoadState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -20,13 +23,26 @@ data class TasksUiState(
     val filter: TaskStatus? = null,
     val tasks: LoadState<List<TaskDto>> = LoadState.Loading,
     val isRefreshing: Boolean = false,
+    val canCreateTask: Boolean = false,
+    val memberName: String = "",
+    val memberRoles: String = "",
 )
 
 class TasksViewModel(
     private val taskRepository: TaskRepository,
+    private val authRepository: AuthRepository,
+    sessionManager: SessionManager,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TasksUiState())
+    private val _uiState = MutableStateFlow(
+        sessionManager.session.value.let { session ->
+            TasksUiState(
+                canCreateTask = session?.can(Permissions.TASKS_WRITE) == true,
+                memberName = session?.member?.name.orEmpty(),
+                memberRoles = session?.member?.roles.orEmpty().joinToString(", "),
+            )
+        },
+    )
     val uiState: StateFlow<TasksUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -51,6 +67,8 @@ class TasksViewModel(
         _uiState.update { it.copy(tasks = LoadState.Loading) }
         load()
     }
+
+    fun onLogout() = authRepository.logout()
 
     private fun load() {
         loadJob?.cancel()

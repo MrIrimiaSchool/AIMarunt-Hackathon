@@ -120,6 +120,8 @@ fun TaskDetailsScreen(
                 is LoadState.Success -> TaskDetailsContent(
                     task = task.data,
                     isUpdating = state.isUpdating,
+                    canAssign = state.canAssign,
+                    canChangeStatus = state.canChangeStatus,
                     onAssignClick = onAssignClick,
                     onAdvanceStatus = onAdvanceStatus,
                 )
@@ -132,6 +134,8 @@ fun TaskDetailsScreen(
 private fun TaskDetailsContent(
     task: TaskDto,
     isUpdating: Boolean,
+    canAssign: Boolean,
+    canChangeStatus: Boolean,
     onAssignClick: () -> Unit,
     onAdvanceStatus: () -> Unit,
 ) {
@@ -157,8 +161,13 @@ private fun TaskDetailsContent(
             DetailSection(title = stringResource(R.string.section_created_at)) {
                 Text(formatCreatedAt(task.createdAt), style = MaterialTheme.typography.bodyLarge)
             }
-            AssigneeSection(task = task, isUpdating = isUpdating, onAssignClick = onAssignClick)
-            StatusAction(task = task, isUpdating = isUpdating, onAdvanceStatus = onAdvanceStatus)
+            AssigneeSection(task = task, isUpdating = isUpdating, canAssign = canAssign, onAssignClick = onAssignClick)
+            StatusAction(
+                task = task,
+                isUpdating = isUpdating,
+                canChangeStatus = canChangeStatus,
+                onAdvanceStatus = onAdvanceStatus,
+            )
         }
     }
 }
@@ -176,14 +185,19 @@ private fun DetailSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AssigneeSection(task: TaskDto, isUpdating: Boolean, onAssignClick: () -> Unit) {
+private fun AssigneeSection(
+    task: TaskDto,
+    isUpdating: Boolean,
+    canAssign: Boolean,
+    onAssignClick: () -> Unit,
+) {
     DetailSection(title = stringResource(R.string.section_assignee)) {
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AssigneeLabel(task.assignee, Modifier.weight(1f))
-            if (task.status != TaskStatus.Done) {
+            if (canAssign && task.status != TaskStatus.Done) {
                 OutlinedButton(onClick = onAssignClick, enabled = !isUpdating) {
                     val label = if (task.assignee == null) R.string.assign else R.string.change_assignee
                     Text(stringResource(label))
@@ -194,7 +208,13 @@ private fun AssigneeSection(task: TaskDto, isUpdating: Boolean, onAssignClick: (
 }
 
 @Composable
-private fun StatusAction(task: TaskDto, isUpdating: Boolean, onAdvanceStatus: () -> Unit) {
+private fun StatusAction(
+    task: TaskDto,
+    isUpdating: Boolean,
+    canChangeStatus: Boolean,
+    onAdvanceStatus: () -> Unit,
+) {
+    if (!canChangeStatus && task.status != TaskStatus.Done) return
     when (task.status) {
         TaskStatus.ToDo -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -271,7 +291,11 @@ private fun AssigneeSheet(
 private fun TaskDetailsScreenPreview() {
     EfficiencyTheme {
         TaskDetailsScreen(
-            state = TaskDetailsUiState(task = LoadState.Success(PreviewData.tasks.first())),
+            state = TaskDetailsUiState(
+                task = LoadState.Success(PreviewData.tasks.first()),
+                canAssign = true,
+                canChangeStatus = true,
+            ),
             snackbarHostState = remember { SnackbarHostState() },
             onBack = {},
             onRetry = {},
@@ -286,7 +310,10 @@ private fun TaskDetailsScreenPreview() {
 private fun TaskDetailsUnassignedPreview() {
     EfficiencyTheme {
         TaskDetailsScreen(
-            state = TaskDetailsUiState(task = LoadState.Success(PreviewData.tasks.last())),
+            state = TaskDetailsUiState(
+                task = LoadState.Success(PreviewData.tasks.last()),
+                canChangeStatus = true,
+            ),
             snackbarHostState = remember { SnackbarHostState() },
             onBack = {},
             onRetry = {},

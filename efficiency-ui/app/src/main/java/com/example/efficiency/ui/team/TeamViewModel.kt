@@ -5,6 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.MemberType
 import com.example.efficiency.data.repository.MemberRepository
+import com.example.efficiency.data.session.Permissions
+import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.ui.common.InputLimits
 import com.example.efficiency.ui.common.LoadState
 import kotlinx.coroutines.channels.Channel
@@ -27,13 +29,17 @@ data class AddMemberForm(
 data class TeamUiState(
     val members: LoadState<List<MemberDto>> = LoadState.Loading,
     val addMemberForm: AddMemberForm? = null,
+    val canAddMember: Boolean = false,
 )
 
 class TeamViewModel(
     private val memberRepository: MemberRepository,
+    sessionManager: SessionManager,
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TeamUiState())
+    private val _uiState = MutableStateFlow(
+        TeamUiState(canAddMember = sessionManager.can(Permissions.MEMBERS_WRITE)),
+    )
     val uiState: StateFlow<TeamUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -49,6 +55,7 @@ class TeamViewModel(
     }
 
     fun onAddMemberClick() {
+        if (!_uiState.value.canAddMember) return
         _uiState.update { it.copy(addMemberForm = AddMemberForm()) }
     }
 

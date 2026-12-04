@@ -25,6 +25,9 @@ data class MemberDto(
     val id: Int,
     val name: String,
     val type: MemberType,
+    val username: String? = null,
+    val email: String? = null,
+    val roles: List<String> = emptyList(),
 )
 
 @Serializable
@@ -66,4 +69,27 @@ data class ProblemDetailsDto(
     val status: Int? = null,
     val detail: String? = null,
     val errors: Map<String, List<String>>? = null,
+)
+
+@Serializable
+data class LoginRequest(
+    val username: String,
+    val password: String,
+)
+
+@Serializable
+data class RegisterRequest(
+    val name: String,
+    val username: String,
+    val email: String,
+    val password: String,
+)
+
+@Serializable
+data class AuthResponseDto(
+    val accessToken: String,
+    val tokenType: String,
+    val expiresAt: String,
+    val member: MemberDto,
+    val permissions: List<String> = emptyList(),
 )

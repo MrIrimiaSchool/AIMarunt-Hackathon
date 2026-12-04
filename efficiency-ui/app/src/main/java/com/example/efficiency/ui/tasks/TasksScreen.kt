@@ -15,12 +15,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -78,6 +80,7 @@ fun TasksRoute(
         onRetry = viewModel::onRetry,
         onCreateTask = onCreateTask,
         onOpenTask = onOpenTask,
+        onLogout = viewModel::onLogout,
     )
 }
 
@@ -91,12 +94,24 @@ fun TasksScreen(
     onRetry: () -> Unit,
     onCreateTask: () -> Unit,
     onOpenTask: (Int) -> Unit,
+    onLogout: () -> Unit,
 ) {
     Scaffold(
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.tasks_title)) }) },
+        topBar = {
+            TopAppBar(
+                title = { TasksTitle(memberName = state.memberName, memberRoles = state.memberRoles) },
+                actions = {
+                    IconButton(onClick = onLogout) {
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.cd_logout))
+                    }
+                },
+            )
+        },
         floatingActionButton = {
-            FloatingActionButton(onClick = onCreateTask) {
-                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_task))
+            if (state.canCreateTask) {
+                FloatingActionButton(onClick = onCreateTask) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.cd_add_task))
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -114,6 +129,20 @@ fun TasksScreen(
                     TaskList(tasks = tasks.data, onOpenTask = onOpenTask)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TasksTitle(memberName: String, memberRoles: String) {
+    Column {
+        Text(stringResource(R.string.tasks_title))
+        if (memberName.isNotEmpty()) {
+            Text(
+                text = if (memberRoles.isEmpty()) memberName else stringResource(R.string.session_subtitle, memberName, memberRoles),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
@@ -194,13 +223,19 @@ private fun TaskCard(task: TaskDto, onClick: () -> Unit) {
 private fun TasksScreenPreview() {
     EfficiencyTheme {
         TasksScreen(
-            state = TasksUiState(tasks = LoadState.Success(PreviewData.tasks)),
+            state = TasksUiState(
+                tasks = LoadState.Success(PreviewData.tasks),
+                canCreateTask = true,
+                memberName = "Admin",
+                memberRoles = "Admin",
+            ),
             snackbarHostState = remember { SnackbarHostState() },
             onFilterSelected = {},
             onRefresh = {},
             onRetry = {},
             onCreateTask = {},
             onOpenTask = {},
+            onLogout = {},
         )
     }
 }
