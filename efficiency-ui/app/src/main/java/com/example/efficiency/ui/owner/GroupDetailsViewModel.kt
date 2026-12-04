@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import com.example.efficiency.data.remote.GroupDto
 import com.example.efficiency.data.remote.MemberDto
+import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.data.repository.GroupRepository
+import com.example.efficiency.data.repository.TaskRepository
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.navigation.GroupDetailsDestination
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,7 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class GroupDetails(val group: GroupDto, val members: List<MemberDto>)
+data class GroupDetails(val group: GroupDto, val members: List<MemberDto>, val activeTasks: Int?)
 
 data class GroupDetailsUiState(
     val details: LoadState<GroupDetails> = LoadState.Loading,
@@ -24,6 +26,7 @@ data class GroupDetailsUiState(
 class GroupDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     private val groupRepository: GroupRepository,
+    private val taskRepository: TaskRepository,
 ) : ViewModel() {
 
     val groupId = savedStateHandle.toRoute<GroupDetailsDestination>().groupId
@@ -41,7 +44,9 @@ class GroupDetailsViewModel(
     private fun load() {
         viewModelScope.launch {
             val result = groupRepository.getGroup(groupId).mapCatching { group ->
-                GroupDetails(group, groupRepository.getGroupMembers(groupId).getOrThrow())
+                val activeTasks = taskRepository.getTasks(groupId = groupId).getOrNull()
+                    ?.count { it.status != TaskStatus.Done }
+                GroupDetails(group, groupRepository.getGroupMembers(groupId).getOrThrow(), activeTasks)
             }
             result
                 .onSuccess { details -> _uiState.update { it.copy(details = LoadState.Success(details)) } }

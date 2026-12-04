@@ -50,6 +50,7 @@ import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.AssigneeLabel
+import com.example.efficiency.ui.common.ThemeMenuButton
 import com.example.efficiency.ui.common.ErrorContent
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.common.LoadingContent
@@ -103,6 +104,7 @@ fun TasksScreen(
             TopAppBar(
                 title = { TasksTitle(memberName = state.memberName, memberRole = state.memberRole) },
                 actions = {
+                    ThemeMenuButton()
                     IconButton(onClick = onLogout) {
                         Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = stringResource(R.string.cd_logout))
                     }

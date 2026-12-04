@@ -1,8 +1,11 @@
 package com.example.efficiency.ui.owner
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -25,9 +28,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.efficiency.R
+import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.session.groupRole
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.ErrorContent
+import com.example.efficiency.ui.common.isAi
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.common.LoadingContent
 import com.example.efficiency.ui.common.MessageContent
@@ -79,17 +84,8 @@ fun GroupDetailsScreen(
             when (val loaded = state.details) {
                 LoadState.Loading -> LoadingContent()
                 is LoadState.Error -> ErrorContent(message = loaded.message, onRetry = onRetry)
-                is LoadState.Success -> LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-                    if (loaded.data.group.description.isNotBlank()) {
-                        item(key = "description") {
-                            Text(
-                                text = loaded.data.group.description,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(16.dp),
-                            )
-                        }
-                    }
+                is LoadState.Success -> LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                    item(key = "overview") { GroupOverview(loaded.data) }
                     if (loaded.data.members.isEmpty()) {
                         item { MessageContent(stringResource(R.string.group_members_empty)) }
                     }
@@ -97,7 +93,8 @@ fun GroupDetailsScreen(
                         UserRow(
                             member = member,
                             onClick = { onOpenUser(member.id) },
-                            role = member.groupRole(groupId) ?: member.accessRole,
+                            supportingText = memberLine(member, groupId),
+                            showRole = false,
                         )
                         RowDivider()
                     }
@@ -107,13 +104,48 @@ fun GroupDetailsScreen(
     }
 }
 
+@Composable
+private fun GroupOverview(details: GroupDetails) {
+    val agents = details.members.count { it.isAi }
+    val people = details.members.size - agents
+    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        if (details.group.description.isNotBlank()) {
+            Text(
+                text = details.group.description,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+        GroupStats(
+            listOf(
+                GroupStat(people.toString(), stringResource(R.string.stat_people)),
+                GroupStat(agents.toString(), stringResource(R.string.stat_agents)),
+                GroupStat(details.activeTasks?.toString() ?: "–", stringResource(R.string.stat_active_tasks)),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun memberLine(member: MemberDto, groupId: Int): String {
+    val identity = when {
+        member.isAi -> stringResource(R.string.member_agent)
+        !member.username.isNullOrBlank() -> "@" + member.username
+        else -> member.email
+    }
+    val otherGroups = member.groups.filter { it.groupId != groupId }.joinToString(", ") { it.groupName }
+    val also = otherGroups.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.also_in, it) }
+    return listOfNotNull(identity?.takeIf { it.isNotBlank() }, also).joinToString(" · ")
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun GroupDetailsScreenPreview() {
     EfficiencyTheme {
         GroupDetailsScreen(
             state = GroupDetailsUiState(
-                details = LoadState.Success(GroupDetails(PreviewData.sales, PreviewData.members.drop(1))),
+                details = LoadState.Success(GroupDetails(PreviewData.sales, PreviewData.members.drop(1), 3)),
             ),
             groupId = PreviewData.sales.id,
             onBack = {},

@@ -8,6 +8,7 @@ import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.data.repository.GroupRepository
+import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.data.repository.TaskRepository
 import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.data.session.canChangeStatus
@@ -31,12 +32,14 @@ data class TaskDetailsUiState(
     val candidates: LoadState<List<MemberDto>> = LoadState.Loading,
     val canDelegate: Boolean = false,
     val canChangeStatus: Boolean = false,
+    val people: Map<Int, MemberDto> = emptyMap(),
 )
 
 class TaskDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     private val taskRepository: TaskRepository,
     private val groupRepository: GroupRepository,
+    private val memberRepository: MemberRepository,
     private val sessionManager: SessionManager,
 ) : ViewModel() {
 
@@ -50,6 +53,7 @@ class TaskDetailsViewModel(
 
     init {
         loadTask()
+        loadPeople()
     }
 
     fun onRetry() {
@@ -113,6 +117,14 @@ class TaskDetailsViewModel(
             taskRepository.getTask(taskId)
                 .onSuccess(::showTask)
                 .onFailure { error -> _uiState.update { it.copy(task = LoadState.Error(error.message.orEmpty())) } }
+        }
+    }
+
+    private fun loadPeople() {
+        viewModelScope.launch {
+            memberRepository.getMembers().onSuccess { members ->
+                _uiState.update { state -> state.copy(people = members.associateBy { it.id }) }
+            }
         }
     }
 

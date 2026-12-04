@@ -229,8 +229,10 @@ fun UserRow(
     member: MemberDto,
     onClick: (() -> Unit)?,
     role: AccessRole = member.accessRole,
+    supportingText: String? = null,
+    showRole: Boolean = true,
 ) {
-    val subtitle = when {
+    val subtitle = supportingText ?: when {
         member.groups.isNotEmpty() -> member.groups.joinToString(", ") { it.groupName }
         !member.email.isNullOrBlank() -> member.email
         else -> stringResource(R.string.no_group)
@@ -238,8 +240,16 @@ fun UserRow(
     ListItem(
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
         leadingContent = { UserAvatar(member) },
-        supportingContent = { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        trailingContent = { RolePill(role) },
+        supportingContent = if (subtitle.isNotEmpty()) {
+            { Text(subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        } else {
+            null
+        },
+        trailingContent = if (showRole) {
+            { RolePill(role) }
+        } else {
+            null
+        },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

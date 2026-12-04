@@ -1,31 +1,45 @@
 package com.example.efficiency.ui.taskdetails
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -34,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -45,7 +60,6 @@ import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.data.session.groupRole
 import com.example.efficiency.ui.AppViewModelProvider
-import com.example.efficiency.ui.common.AssigneeLabel
 import com.example.efficiency.ui.common.ErrorContent
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.common.LoadingContent
@@ -103,10 +117,19 @@ fun TaskDetailsScreen(
     onAssignClick: () -> Unit,
     onAdvanceStatus: () -> Unit,
 ) {
+    val task = (state.task as? LoadState.Success)?.data
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.task_details_title)) },
+                title = {
+                    if (task != null) {
+                        Text(
+                            text = task.group.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.cd_back))
@@ -114,14 +137,10 @@ fun TaskDetailsScreen(
                 },
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when (val task = state.task) {
-                LoadState.Loading -> LoadingContent()
-                is LoadState.Error -> ErrorContent(message = task.message, onRetry = onRetry)
-                is LoadState.Success -> TaskDetailsContent(
-                    task = task.data,
+        bottomBar = {
+            if (task != null) {
+                ActionBar(
+                    task = task,
                     isUpdating = state.isUpdating,
                     canDelegate = state.canDelegate,
                     canChangeStatus = state.canChangeStatus,
@@ -129,149 +148,195 @@ fun TaskDetailsScreen(
                     onAdvanceStatus = onAdvanceStatus,
                 )
             }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when (val loaded = state.task) {
+                LoadState.Loading -> LoadingContent()
+                is LoadState.Error -> ErrorContent(message = loaded.message, onRetry = onRetry)
+                is LoadState.Success -> TaskDetailsContent(
+                    task = loaded.data,
+                    people = state.people,
+                    isUpdating = state.isUpdating,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun TaskDetailsContent(
-    task: TaskDto,
-    isUpdating: Boolean,
-    canDelegate: Boolean,
-    canChangeStatus: Boolean,
-    onAssignClick: () -> Unit,
-    onAdvanceStatus: () -> Unit,
-) {
+private fun TaskDetailsContent(task: TaskDto, people: Map<Int, MemberDto>, isUpdating: Boolean) {
     Column(modifier = Modifier.fillMaxSize()) {
         if (isUpdating) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
         ) {
             Text(text = task.title, style = MaterialTheme.typography.headlineSmall)
+            Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PriorityBadge(task.priority)
                 StatusChip(task.status)
             }
             if (task.description.isNotBlank()) {
-                DetailSection(title = stringResource(R.string.section_description)) {
-                    Text(task.description, style = MaterialTheme.typography.bodyLarge)
-                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = task.description,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
-            DetailSection(title = stringResource(R.string.section_group)) {
-                Text(task.group.name, style = MaterialTheme.typography.bodyLarge)
+
+            Spacer(Modifier.height(24.dp))
+            StatusTrack(task.status)
+
+            Spacer(Modifier.height(24.dp))
+            FactsCard(task)
+
+            Spacer(Modifier.height(28.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.section_chain),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                DelegationMeter(
+                    used = task.delegations.size,
+                    total = task.delegations.size + task.remainingDelegations,
+                )
             }
-            DetailSection(title = stringResource(R.string.section_created_by)) {
-                AssigneeLabel(task.createdBy)
-            }
-            DetailSection(title = stringResource(R.string.section_created_at)) {
-                Text(formatCreatedAt(task.createdAt), style = MaterialTheme.typography.bodyLarge)
-            }
-            AssigneeSection(task = task, isUpdating = isUpdating, canDelegate = canDelegate, onAssignClick = onAssignClick)
-            DelegationsSection(task)
-            StatusAction(
-                task = task,
-                isUpdating = isUpdating,
-                canChangeStatus = canChangeStatus,
-                onAdvanceStatus = onAdvanceStatus,
-            )
+            Spacer(Modifier.height(16.dp))
+            DelegationTree(task = task, people = people)
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
 
 @Composable
-private fun DetailSection(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+private fun FactsCard(task: TaskDto) {
+    OutlinedCard(
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        FactRow(Icons.Outlined.Groups, stringResource(R.string.section_group), task.group.name)
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 52.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
         )
-        content()
+        FactRow(Icons.Outlined.Schedule, stringResource(R.string.section_created_at), formatCreatedAt(task.createdAt))
     }
 }
 
 @Composable
-private fun AssigneeSection(
+private fun FactRow(icon: ImageVector, label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(16.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        Text(text = value, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+@Composable
+private fun ActionBar(
     task: TaskDto,
     isUpdating: Boolean,
     canDelegate: Boolean,
-    onAssignClick: () -> Unit,
-) {
-    DetailSection(title = stringResource(R.string.section_assignee)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AssigneeLabel(task.assignee, Modifier.weight(1f))
-            if (canDelegate && task.status != TaskStatus.Done) {
-                OutlinedButton(onClick = onAssignClick, enabled = !isUpdating) {
-                    Text(stringResource(if (task.assignee == null) R.string.assign else R.string.delegate))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DelegationsSection(task: TaskDto) {
-    DetailSection(title = stringResource(R.string.section_delegations)) {
-        task.delegations.forEach { delegation ->
-            Text(
-                text = stringResource(R.string.delegation_step, delegation.step, delegation.from.name, delegation.to.name),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
-        Text(
-            text = stringResource(R.string.delegations_remaining, task.remainingDelegations),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-private fun StatusAction(
-    task: TaskDto,
-    isUpdating: Boolean,
     canChangeStatus: Boolean,
+    onAssignClick: () -> Unit,
     onAdvanceStatus: () -> Unit,
 ) {
-    if (!canChangeStatus && task.status != TaskStatus.Done) return
-    when (task.status) {
-        TaskStatus.ToDo -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
-                onClick = onAdvanceStatus,
-                enabled = task.assignee != null && !isUpdating,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(stringResource(R.string.start_work))
-            }
-            if (task.assignee == null) {
+    val showDelegate = canDelegate && task.status != TaskStatus.Done
+    val showStatus = canChangeStatus && task.status != TaskStatus.Done
+    if (task.status == TaskStatus.Done) {
+        DoneBar()
+        return
+    }
+    if (!showDelegate && !showStatus) return
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            if (showStatus && task.status == TaskStatus.ToDo && task.assignee == null) {
                 Text(
                     text = stringResource(R.string.assign_before_start),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showDelegate) {
+                    OutlinedButton(
+                        onClick = onAssignClick,
+                        enabled = !isUpdating,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(stringResource(if (task.assignee == null) R.string.assign else R.string.delegate))
+                    }
+                }
+                if (showStatus) {
+                    Button(
+                        onClick = onAdvanceStatus,
+                        enabled = !isUpdating && !(task.status == TaskStatus.ToDo && task.assignee == null),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            stringResource(
+                                if (task.status == TaskStatus.ToDo) R.string.start_work else R.string.mark_done,
+                            ),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DoneBar() {
+    Surface(color = MaterialTheme.colorScheme.surface) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.task_done),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
         }
-
-        TaskStatus.InProgress -> Button(
-            onClick = onAdvanceStatus,
-            enabled = !isUpdating,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.mark_done))
-        }
-
-        TaskStatus.Done -> Text(
-            text = stringResource(R.string.task_done),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
     }
 }
 
