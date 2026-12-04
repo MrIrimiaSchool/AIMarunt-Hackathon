@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using Efficiency.Domain.Authorization;
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Exceptions;
@@ -6,7 +7,8 @@ using Efficiency.Domain.Exceptions;
 namespace Efficiency.Domain.Entities;
 
 /// <summary>
-/// A member of the team: a human or an AI agent. Human members can have credentials (and then log in) and roles.
+/// A member of the team: a human or an AI agent. Human members can have credentials (and then log in).
+/// Every member has an organization-wide <see cref="AccessRole"/> and a group role in each group they belong to.
 /// </summary>
 public sealed class Member : IEntity
 {
@@ -15,7 +17,7 @@ public sealed class Member : IEntity
     public const int MaxUsernameLength = 50;
     public const int MaxEmailLength = 256;
 
-    private readonly List<Role> _roles = [];
+    private readonly List<GroupMembership> _memberships = [];
 
     // Required by EF Core to materialize entities from the database.
     private Member()
@@ -37,9 +39,15 @@ public sealed class Member : IEntity
     public byte[]? PasswordHash { get; private set; }
     public byte[]? PasswordSalt { get; private set; }
 
-    public IReadOnlyCollection<Role> Roles => _roles;
+    public AccessRole AccessRole { get; private set; } = AccessRole.Member;
+
+    public IReadOnlyCollection<GroupMembership> Memberships => _memberships;
+
+    public bool IsOwner => AccessRole == AccessRole.Owner;
 
     public bool CanLogIn => Username is not null && PasswordHash is not null && PasswordSalt is not null;
+
+    public IReadOnlyList<int> GroupIds => _memberships.Select(membership => membership.GroupId).ToList();
 
     /// <summary>Creates a human member that can log in.</summary>
     public static Member Register(string name, string username, string email, HashedPassword password)
@@ -55,7 +63,11 @@ public sealed class Member : IEntity
 
     public void SetPassword(HashedPassword password)
     {
-        EnsureHuman("have a password");
+        if (Type != MemberType.Human)
+        {
+            throw new DomainException("Only human members can have a password.");
+        }
+
         if (password.Hash is not { Length: > 0 } || password.Salt is not { Length: > 0 })
         {
             throw new DomainException("Password hash and salt are required.");
@@ -65,17 +77,76 @@ public sealed class Member : IEntity
         PasswordSalt = password.Salt;
     }
 
-    public void AssignRoles(IEnumerable<Role> roles)
+    /// <summary>
+    /// Sets the organization-wide role. Group roles above the new access role are lowered to it,
+    /// because a group role is never higher than the access role.
+    /// </summary>
+    public void SetAccessRole(AccessRole role)
     {
-        EnsureHuman("have roles");
-        _roles.Clear();
-        _roles.AddRange(roles.DistinctBy(role => role.Name));
+        if (!Enum.IsDefined(role))
+        {
+            throw new DomainException($"Unknown access role: {role}.");
+        }
+
+        if (Type == MemberType.Agent && role != AccessRole.Member)
+        {
+            throw new DomainException("AI agents can only have the Member role.");
+        }
+
+        AccessRole = role;
+        foreach (var membership in _memberships.Where(membership => membership.Role > role))
+        {
+            membership.Role = role;
+        }
     }
 
-    public bool HasRole(string roleName) => _roles.Any(role => role.Name == roleName);
+    /// <summary>Adds the member to the group with <paramref name="role"/>, or changes their role there.</summary>
+    public void SetGroupRole(Group group, AccessRole role)
+    {
+        if (!RoleRules.IsGroupRole(role))
+        {
+            throw new DomainException(
+                $"A group role must be {AccessRole.Manager}, {AccessRole.TeamLead} or {AccessRole.Member}.");
+        }
 
-    public IReadOnlyList<string> GetPermissions() =>
-        _roles.SelectMany(role => role.Permissions).Distinct().Order().ToList();
+        if (role > AccessRole)
+        {
+            throw new DomainException($"{Name} has the access role {AccessRole}, so they cannot be {role} in a group.");
+        }
+
+        var membership = _memberships.FirstOrDefault(membership => membership.GroupId == group.Id);
+        if (membership is null)
+        {
+            _memberships.Add(new GroupMembership(group, role));
+        }
+        else
+        {
+            membership.Role = role;
+        }
+    }
+
+    public void LeaveGroup(int groupId)
+    {
+        var membership = _memberships.FirstOrDefault(membership => membership.GroupId == groupId)
+            ?? throw new DomainException($"{Name} is not a member of group {groupId}.");
+        _memberships.Remove(membership);
+    }
+
+    public bool BelongsTo(int groupId) => _memberships.Any(membership => membership.GroupId == groupId);
+
+    /// <summary>The member's role in the group, or <c>null</c> when they are not in it.</summary>
+    public AccessRole? GetGroupRole(int groupId) =>
+        _memberships.FirstOrDefault(membership => membership.GroupId == groupId)?.Role;
+
+    /// <summary>
+    /// The rank used for decisions about a group: Owner in every group, otherwise the group role,
+    /// or <c>null</c> when the member is not in the group.
+    /// </summary>
+    public AccessRole? RankIn(int groupId) => IsOwner ? AccessRole.Owner : GetGroupRole(groupId);
+
+    /// <summary>The Owner sees everyone; others see themselves and the members of their groups.</summary>
+    public bool CanSee(Member other) =>
+        IsOwner || other.Id == Id || other._memberships.Any(membership => BelongsTo(membership.GroupId));
 
     public static string NormalizeUsername(string? username)
     {
@@ -97,13 +168,5 @@ public sealed class Member : IEntity
         }
 
         return value;
-    }
-
-    private void EnsureHuman(string action)
-    {
-        if (Type != MemberType.Human)
-        {
-            throw new DomainException($"Only human members can {action}.");
-        }
     }
 }

@@ -15,6 +15,7 @@ public sealed class DomainExceptionHandler(
         {
             NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "The resource was not found.", Detail = exception.Message },
             ConflictException => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "The resource already exists.", Detail = exception.Message },
+            ForbiddenException => new ProblemDetails { Status = StatusCodes.Status403Forbidden, Title = "You are not allowed to do this." },
             DomainException => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "The request breaks a business rule.", Detail = exception.Message },
             _ when HasCryptographicCause(exception) => IntegrityProblem(),
             _ => null

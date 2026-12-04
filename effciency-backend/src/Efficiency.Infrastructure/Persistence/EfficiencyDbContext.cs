@@ -9,7 +9,7 @@ public sealed class EfficiencyDbContext(
     AesGcmFieldEncryptor encryptor) : DbContext(options)
 {
     public DbSet<Member> Members => Set<Member>();
-    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Group> Groups => Set<Group>();
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

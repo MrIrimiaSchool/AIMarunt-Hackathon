@@ -28,7 +28,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
-// Code first: applies EF Core migrations, syncs system roles, bootstraps the Admin and seeds demo data.
+// Code first: applies EF Core migrations, bootstraps the Owner and seeds demo data.
 await SeedData.ApplyAsync(app.Services, app.Configuration);
 
 app.UseAuthentication();

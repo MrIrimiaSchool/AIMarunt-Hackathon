@@ -9,6 +9,8 @@ import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.data.repository.TaskRepository
+import com.example.efficiency.data.session.Permissions
+import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.navigation.TaskDetailsDestination
 import kotlinx.coroutines.channels.Channel
@@ -25,17 +27,25 @@ data class TaskDetailsUiState(
     val isUpdating: Boolean = false,
     val isAssigneeSheetVisible: Boolean = false,
     val members: LoadState<List<MemberDto>> = LoadState.Loading,
+    val canAssign: Boolean = false,
+    val canChangeStatus: Boolean = false,
 )
 
 class TaskDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     private val taskRepository: TaskRepository,
     private val memberRepository: MemberRepository,
+    sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val taskId = savedStateHandle.toRoute<TaskDetailsDestination>().taskId
 
-    private val _uiState = MutableStateFlow(TaskDetailsUiState())
+    private val _uiState = MutableStateFlow(
+        TaskDetailsUiState(
+            canAssign = sessionManager.can(Permissions.TASKS_ASSIGN),
+            canChangeStatus = sessionManager.can(Permissions.TASKS_STATUS),
+        ),
+    )
     val uiState: StateFlow<TaskDetailsUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -51,6 +61,7 @@ class TaskDetailsViewModel(
     }
 
     fun onAssignClick() {
+        if (!_uiState.value.canAssign) return
         _uiState.update { it.copy(isAssigneeSheetVisible = true) }
         if (_uiState.value.members !is LoadState.Success) loadMembers()
     }
@@ -69,6 +80,7 @@ class TaskDetailsViewModel(
     }
 
     fun onAdvanceStatus() {
+        if (!_uiState.value.canChangeStatus) return
         val task = currentTask() ?: return
         val next = task.status.next ?: return
         if (task.status == TaskStatus.ToDo && task.assignee == null) return

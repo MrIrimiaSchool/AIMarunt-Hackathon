@@ -10,4 +10,5 @@ object InputLimits {
     const val TASK_TITLE = 200
     const val TASK_DESCRIPTION = 4000
     const val MEMBER_NAME = 100
+    const val PASSWORD_MIN = 8
 }

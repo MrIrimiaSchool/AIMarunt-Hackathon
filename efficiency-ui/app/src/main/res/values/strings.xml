@@ -61,4 +61,26 @@
 
     <string name="error_generic">A apărut o eroare. Încearcă din nou.</string>
     <string name="error_server_unreachable">Serverul nu poate fi contactat. Verifică dacă backendul rulează.</string>
+    <string name="error_forbidden">Nu ai permisiunea de a face asta.</string>
+
+    <string name="wordmark">efficiency</string>
+    <string name="login_welcome">Bine ai revenit</string>
+    <string name="login_subtitle">Intră în contul echipei tale</string>
+    <string name="field_username">Nume de utilizator</string>
+    <string name="field_password">Parolă</string>
+    <string name="field_email">Email</string>
+    <string name="login_button">Intră în cont</string>
+    <string name="no_account">Nu ai cont?</string>
+    <string name="create_account">Creează unul</string>
+    <string name="register_title">Cont nou</string>
+    <string name="register_button">Creează contul</string>
+    <plurals name="password_too_short">
+        <item quantity="one">Parola trebuie să aibă cel puțin %1$d caracter.</item>
+        <item quantity="few">Parola trebuie să aibă cel puțin %1$d caractere.</item>
+        <item quantity="other">Parola trebuie să aibă cel puțin %1$d caractere.</item>
+    </plurals>
+    <string name="cd_show_password">Arată parola</string>
+    <string name="cd_hide_password">Ascunde parola</string>
+    <string name="cd_logout">Deconectare</string>
+    <string name="session_subtitle">%1$s · %2$s</string>
 </resources>

@@ -9,6 +9,15 @@ import retrofit2.http.Query
 
 interface EfficiencyApi {
 
+    @POST("api/auth/login")
+    suspend fun login(@Body request: LoginRequest): AuthResponseDto
+
+    @POST("api/auth/register")
+    suspend fun register(@Body request: RegisterRequest): AuthResponseDto
+
+    @GET("api/auth/me")
+    suspend fun me(): MemberDto
+
     @GET("api/health")
     suspend fun health(): HealthDto
 

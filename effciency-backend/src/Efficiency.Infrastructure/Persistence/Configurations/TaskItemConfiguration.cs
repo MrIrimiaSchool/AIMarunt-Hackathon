@@ -45,5 +45,24 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
             .WithMany()
             .HasForeignKey("assignee_id")
             .OnDelete(DeleteBehavior.SetNull);
+
+        builder.HasOne(task => task.Group)
+            .WithMany()
+            .HasForeignKey("group_id")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne(task => task.CreatedBy)
+            .WithMany()
+            .HasForeignKey("created_by_id")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(task => task.Delegations)
+            .WithOne()
+            .HasForeignKey(TaskDelegationConfiguration.TaskIdColumn)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.Navigation(task => task.Delegations).UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }
