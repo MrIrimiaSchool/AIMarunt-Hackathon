@@ -2,7 +2,9 @@ using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Repositories;
+using Efficiency.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,13 +21,54 @@ public static class SeedData
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
 
-        await provider.GetRequiredService<EfficiencyDbContext>().Database.MigrateAsync();
+        var db = provider.GetRequiredService<EfficiencyDbContext>();
+        var pending = await db.Database.GetPendingMigrationsAsync();
+        var encryptExistingTasks = pending.Any(migration => migration.EndsWith("_EncryptTaskText", StringComparison.Ordinal));
+
+        await db.Database.MigrateAsync();
+
+        if (encryptExistingTasks)
+        {
+            await EncryptExistingTasksAsync(db, provider.GetRequiredService<AesGcmFieldEncryptor>());
+        }
 
         var owner = await SeedOwnerAsync(provider, configuration.GetSection("SeedOwner"));
         if (owner is not null)
         {
             await SeedDemoDataAsync(provider, owner);
         }
+    }
+
+    /// <summary>
+    /// Runs once, right after the EncryptTaskText migration: tasks saved before encryption existed are plain
+    /// text, so they are encrypted in place. Later, a plain-text value in these columns can only come from a
+    /// change made outside the application, and reading it fails the integrity check on purpose.
+    /// </summary>
+    private static async Task EncryptExistingTasksAsync(EfficiencyDbContext db, AesGcmFieldEncryptor encryptor)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        var rows = new List<(int Id, string Title, string Description)>();
+        await using (var select = db.Database.GetDbConnection().CreateCommand())
+        {
+            select.CommandText = "SELECT id, title, description FROM tasks";
+            select.Transaction = transaction.GetDbTransaction();
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                rows.Add((reader.GetInt32(0), reader.GetString(1), reader.GetString(2)));
+            }
+        }
+
+        foreach (var (id, title, description) in rows)
+        {
+            var encryptedTitle = encryptor.Encrypt(title, "tasks.title");
+            var encryptedDescription = encryptor.Encrypt(description, "tasks.description");
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE tasks SET title = {encryptedTitle}, description = {encryptedDescription} WHERE id = {id}");
+        }
+
+        await transaction.CommitAsync();
     }
 
     private static async Task<Member?> SeedOwnerAsync(IServiceProvider provider, IConfigurationSection section)
