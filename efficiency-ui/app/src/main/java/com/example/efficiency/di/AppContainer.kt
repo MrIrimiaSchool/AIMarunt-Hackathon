@@ -6,8 +6,13 @@ import com.example.efficiency.data.remote.EfficiencyApi
 import com.example.efficiency.data.remote.ErrorMessageMapper
 import com.example.efficiency.data.repository.AuthRepository
 import com.example.efficiency.data.repository.MemberRepository
+import com.example.efficiency.data.repository.NotificationRepository
 import com.example.efficiency.data.repository.TaskRepository
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.notifications.SystemNotifier
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -42,4 +47,11 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(api, errorMessageMapper, sessionManager)
     val taskRepository = TaskRepository(api, errorMessageMapper)
     val memberRepository = MemberRepository(api, errorMessageMapper)
+
+    /** Lives as long as the app process, so polling keeps running while the app is in the background. */
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    val systemNotifier = SystemNotifier(context)
+    val notificationRepository =
+        NotificationRepository(api, errorMessageMapper, sessionManager, systemNotifier, applicationScope)
 }

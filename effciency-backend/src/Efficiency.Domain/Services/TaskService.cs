@@ -11,6 +11,7 @@ public sealed class TaskService(
     ITaskRepository tasks,
     IMemberRepository members,
     IGroupRepository groups,
+    INotificationRepository notifications,
     TimeProvider clock) : ITaskService
 {
     public async Task<IReadOnlyList<TaskItem>> GetAllAsync(
@@ -80,9 +81,34 @@ public sealed class TaskService(
             throw new ForbiddenException("Only the task's holder, the members who delegated it and the Owner can change its status.");
         }
 
+        var wasDone = task.Status == TaskItemStatus.Done;
         task.ChangeStatus(status);
         await tasks.UpdateAsync(task, cancellationToken);
+
+        if (!wasDone && task.Status == TaskItemStatus.Done)
+        {
+            await NotifyCompletedAsync(task, actor, cancellationToken);
+        }
+
         return task;
+    }
+
+    /// <summary>
+    /// Tells everyone who took part in the task that it is done, except the member who completed it.
+    /// AI agents are skipped: they cannot log in to read notifications.
+    /// </summary>
+    private async Task NotifyCompletedAsync(TaskItem task, Member completedBy, CancellationToken cancellationToken)
+    {
+        var now = clock.GetUtcNow();
+        var completed = task.GetParticipants()
+            .Where(member => member.Id != completedBy.Id && member.Type == MemberType.Human)
+            .Select(member => new Notification(member, NotificationType.TaskCompleted, task, completedBy, now))
+            .ToList();
+
+        if (completed.Count > 0)
+        {
+            await notifications.AddRangeAsync(completed, cancellationToken);
+        }
     }
 
     private async Task<TaskItem> GetVisibleAsync(Member actor, int id, CancellationToken cancellationToken)

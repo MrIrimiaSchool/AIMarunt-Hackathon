@@ -45,6 +45,25 @@ data class TaskDto(
 data class HealthDto(val status: String)
 
 @Serializable
+enum class NotificationType { TaskCompleted }
+
+/** One notification for the logged-in member; the app builds the sentence it shows from these fields. */
+@Serializable
+data class NotificationDto(
+    val id: Int,
+    val type: NotificationType = NotificationType.TaskCompleted,
+    val taskId: Int,
+    val taskTitle: String,
+    val groupName: String,
+    val actor: MemberDto,
+    val createdAt: String,
+    val isRead: Boolean,
+)
+
+@Serializable
+data class UnreadCountDto(val count: Int)
+
+@Serializable
 data class CreateMemberRequest(
     val name: String,
     val type: MemberType,

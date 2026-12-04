@@ -132,6 +132,49 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                     b.ToTable("members", (string)null);
                 });
 
+            modelBuilder.Entity("Efficiency.Domain.Entities.Notification", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("type");
+
+                    b.Property<int>("actor_id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("recipient_id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("task_id")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("actor_id");
+
+                    b.HasIndex("task_id");
+
+                    b.HasIndex("recipient_id", "ReadAt");
+
+                    b.ToTable("notifications", (string)null);
+                });
+
             modelBuilder.Entity("Efficiency.Domain.Entities.TaskDelegation", b =>
                 {
                     b.Property<int>("task_id")
@@ -233,6 +276,33 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Group");
+                });
+
+            modelBuilder.Entity("Efficiency.Domain.Entities.Notification", b =>
+                {
+                    b.HasOne("Efficiency.Domain.Entities.Member", "Actor")
+                        .WithMany()
+                        .HasForeignKey("actor_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Efficiency.Domain.Entities.Member", "Recipient")
+                        .WithMany()
+                        .HasForeignKey("recipient_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Efficiency.Domain.Entities.TaskItem", "Task")
+                        .WithMany()
+                        .HasForeignKey("task_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+
+                    b.Navigation("Recipient");
+
+                    b.Navigation("Task");
                 });
 
             modelBuilder.Entity("Efficiency.Domain.Entities.TaskDelegation", b =>

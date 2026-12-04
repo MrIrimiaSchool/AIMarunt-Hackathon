@@ -21,6 +21,9 @@ data object TasksDestination
 data object TeamDestination
 
 @Serializable
+data object NotificationsDestination
+
+@Serializable
 data object CreateTaskDestination
 
 @Serializable

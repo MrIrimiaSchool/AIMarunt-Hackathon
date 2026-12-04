@@ -47,4 +47,16 @@ interface EfficiencyApi {
 
     @PUT("api/tasks/{id}/status")
     suspend fun updateStatus(@Path("id") id: Int, @Body request: UpdateStatusRequest): TaskDto
+
+    @GET("api/notifications")
+    suspend fun getNotifications(@Query("unreadOnly") unreadOnly: Boolean = false): List<NotificationDto>
+
+    @GET("api/notifications/unread-count")
+    suspend fun getUnreadNotificationCount(): UnreadCountDto
+
+    @PUT("api/notifications/{id}/read")
+    suspend fun markNotificationAsRead(@Path("id") id: Int): NotificationDto
+
+    @PUT("api/notifications/read-all")
+    suspend fun markAllNotificationsAsRead()
 }

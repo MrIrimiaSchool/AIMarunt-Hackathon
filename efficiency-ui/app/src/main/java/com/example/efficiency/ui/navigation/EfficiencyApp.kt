@@ -7,6 +7,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -29,11 +32,13 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.flow.StateFlow
 import com.example.efficiency.R
 import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.ui.auth.LoginRoute
 import com.example.efficiency.ui.auth.RegisterRoute
 import com.example.efficiency.ui.createtask.CreateTaskRoute
+import com.example.efficiency.ui.notifications.NotificationsRoute
 import com.example.efficiency.ui.taskdetails.TaskDetailsRoute
 import com.example.efficiency.ui.tasks.TasksRoute
 import com.example.efficiency.ui.team.TeamRoute
@@ -42,16 +47,25 @@ private data class TopLevelTab(
     val destination: Any,
     @param:StringRes val labelRes: Int,
     val icon: ImageVector,
+    val showsUnreadBadge: Boolean = false,
 )
 
 private val topLevelTabs = listOf(
     TopLevelTab(TasksDestination, R.string.nav_tasks, Icons.AutoMirrored.Filled.Assignment),
     TopLevelTab(TeamDestination, R.string.nav_team, Icons.Filled.Groups),
+    TopLevelTab(NotificationsDestination, R.string.nav_notifications, Icons.Filled.Notifications, showsUnreadBadge = true),
 )
 
 @Composable
-fun EfficiencyApp(sessionManager: SessionManager) {
+fun EfficiencyApp(
+    sessionManager: SessionManager,
+    unreadNotificationCount: StateFlow<Int>,
+    taskToOpen: StateFlow<Int?>,
+    onTaskOpened: () -> Unit,
+) {
     val session by sessionManager.session.collectAsStateWithLifecycle()
+    val unreadCount by unreadNotificationCount.collectAsStateWithLifecycle()
+    val pendingTaskId by taskToOpen.collectAsStateWithLifecycle()
     val isLoggedIn = session != null
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -69,9 +83,19 @@ fun EfficiencyApp(sessionManager: SessionManager) {
         }
     }
 
+    // Tapping a system notification opens its task, once the user is logged in and the main screens are up.
+    LaunchedEffect(pendingTaskId, isLoggedIn, currentDestination) {
+        val taskId = pendingTaskId ?: return@LaunchedEffect
+        if (!isLoggedIn || currentDestination?.hierarchy?.any { it.hasRoute(MainGraph::class) } != true) {
+            return@LaunchedEffect
+        }
+        navController.navigate(TaskDetailsDestination(taskId)) { launchSingleTop = true }
+        onTaskOpened()
+    }
+
     Scaffold(
         bottomBar = {
-            if (showBottomBar) AppBottomBar(navController, currentDestination)
+            if (showBottomBar) AppBottomBar(navController, currentDestination, unreadCount)
         },
         contentWindowInsets = WindowInsets(0),
     ) { innerPadding ->
@@ -108,6 +132,9 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController) {
         composable<TeamDestination> {
             TeamRoute()
         }
+        composable<NotificationsDestination> {
+            NotificationsRoute(onOpenTask = { taskId -> navController.navigate(TaskDetailsDestination(taskId)) })
+        }
         composable<CreateTaskDestination> {
             CreateTaskRoute(onBack = { navController.navigateUp() })
         }
@@ -118,7 +145,7 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController) {
 }
 
 @Composable
-private fun AppBottomBar(navController: NavHostController, currentDestination: NavDestination?) {
+private fun AppBottomBar(navController: NavHostController, currentDestination: NavDestination?, unreadCount: Int) {
     NavigationBar {
         topLevelTabs.forEach { tab ->
             val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.destination::class) } == true
@@ -131,7 +158,15 @@ private fun AppBottomBar(navController: NavHostController, currentDestination: N
                         restoreState = true
                     }
                 },
-                icon = { Icon(tab.icon, contentDescription = null) },
+                icon = {
+                    if (tab.showsUnreadBadge && unreadCount > 0) {
+                        BadgedBox(badge = { Badge { Text(if (unreadCount > 99) "99+" else unreadCount.toString()) } }) {
+                            Icon(tab.icon, contentDescription = null)
+                        }
+                    } else {
+                        Icon(tab.icon, contentDescription = null)
+                    }
+                },
                 label = { Text(stringResource(tab.labelRes)) },
             )
         }

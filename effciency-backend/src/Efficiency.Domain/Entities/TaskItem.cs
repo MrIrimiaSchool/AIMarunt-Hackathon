@@ -90,6 +90,17 @@ public sealed class TaskItem : IEntity
         Assignee = to;
     }
 
+    /// <summary>
+    /// Everyone who took part in the task: its creator, every member in the delegation chain and the current
+    /// assignee, each once.
+    /// </summary>
+    public IReadOnlyList<Member> GetParticipants() =>
+        new[] { CreatedBy }
+            .Concat(_delegations.SelectMany(delegation => new[] { delegation.From, delegation.To }))
+            .Concat(Assignee is null ? [] : [Assignee])
+            .DistinctBy(member => member.Id)
+            .ToList();
+
     /// <summary>The holder, anyone who handed the task down and the Owner can update its status.</summary>
     public bool CanChangeStatus(Member member) =>
         member.IsOwner
