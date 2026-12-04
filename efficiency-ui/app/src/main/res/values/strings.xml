@@ -82,6 +82,21 @@
     <string name="cd_logout">Deconectare</string>
     <string name="session_subtitle">%1$s · %2$s</string>
 
+    <string name="nav_notifications">Notificări</string>
+    <string name="notifications_title">Notificări</string>
+    <string name="notifications_empty">Nicio notificare încă. Vei fi anunțat aici când primești un task sau când un task la care participi este finalizat.</string>
+    <string name="notification_task_completed">„%1$s” a fost finalizat de %2$s</string>
+    <string name="notification_meta">%1$s · %2$s</string>
+    <string name="notification_task_completed_title">Task finalizat</string>
+    <string name="notification_hidden_text">Un task la care participi a fost finalizat.</string>
+    <string name="notification_task_assigned">%2$s ți-a delegat „%1$s”</string>
+    <string name="notification_task_assigned_title">Task nou primit</string>
+    <string name="notification_assigned_hidden_text">Ai primit un task nou.</string>
+    <string name="notification_channel_name">Task-uri</string>
+    <string name="notification_channel_description">Te anunță când primești un task și când un task la care participi este finalizat.</string>
+    <string name="cd_mark_all_read">Marchează toate ca citite</string>
+    <string name="cd_unread">Necitită</string>
+
     <string name="role_owner">Owner</string>
     <string name="role_manager">Manager</string>
     <string name="role_team_lead">Team Lead</string>

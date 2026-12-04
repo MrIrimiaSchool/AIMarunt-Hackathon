@@ -13,6 +13,9 @@ public static class RoleRules
     /// <summary>The lowest role that can create tasks in a group.</summary>
     public const AccessRole MinTaskCreatorRole = AccessRole.TeamLead;
 
+    /// <summary>The lowest role that can delegate a task it holds.</summary>
+    public const AccessRole MinTaskDelegatorRole = AccessRole.TeamLead;
+
     /// <summary>The lowest role that can manage a group's members.</summary>
     public const AccessRole MinGroupAdministratorRole = AccessRole.Manager;
 

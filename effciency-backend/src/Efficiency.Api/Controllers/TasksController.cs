@@ -2,11 +2,17 @@ using Efficiency.Api.Auth;
 using Efficiency.Api.Contracts.Tasks;
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Enums;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Efficiency.Api.Controllers;
 
+/// <summary>
+/// Reading and changing the status are open to every member: the service limits them to the tasks of their groups,
+/// and status changes to the task's holder, the members who delegated it and the Owner.
+/// </summary>
 [ApiController]
+[Authorize]
 [Route("api/tasks")]
 public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
@@ -26,6 +32,7 @@ public sealed class TasksController(ITaskService taskService) : ControllerBase
     /// The Owner creates tasks in any group; a Manager or TeamLead only in their own group; Members cannot.
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = AuthPolicies.TaskCreator)]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
         var task = await taskService.CreateAsync(
@@ -40,6 +47,7 @@ public sealed class TasksController(ITaskService taskService) : ControllerBase
     /// Members cannot delegate.
     /// </summary>
     [HttpPut("{id:int}/assignee")]
+    [Authorize(Policy = AuthPolicies.TaskDelegator)]
     public async Task<ActionResult<TaskResponse>> Delegate(
         int id, AssignTaskRequest request, CancellationToken cancellationToken) =>
         TaskResponse.From(await taskService.DelegateAsync(User.GetRequiredMemberId(), id, request.MemberId, cancellationToken));

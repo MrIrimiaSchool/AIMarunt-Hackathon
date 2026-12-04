@@ -2,10 +2,12 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Infrastructure.Persistence.Repositories;
 
-public sealed class MemberRepository(EfficiencyDbContext db) : EfRepository<Member>(db), IMemberRepository
+public sealed class MemberRepository(EfficiencyDbContext db, ILogger<MemberRepository> logger)
+    : EfRepository<Member>(db, logger), IMemberRepository
 {
     protected override IQueryable<Member> Query =>
         Db.Members.Include(member => member.Memberships).ThenInclude(membership => membership.Group);

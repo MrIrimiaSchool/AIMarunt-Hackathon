@@ -70,7 +70,7 @@ public sealed class TaskItem : IEntity
             throw new ForbiddenException("You can only delegate tasks held by a lower role than yours.");
         }
 
-        if (fromRank == AccessRole.Member)
+        if (fromRank < RoleRules.MinTaskDelegatorRole)
         {
             throw new ForbiddenException("Members cannot delegate tasks.");
         }
@@ -92,6 +92,17 @@ public sealed class TaskItem : IEntity
         _delegations.Add(new TaskDelegation(_delegations.Count + 1, from, to, delegatedAt));
         Assignee = to;
     }
+
+    /// <summary>
+    /// Everyone who took part in the task: its creator, every member in the delegation chain and the current
+    /// assignee, each once.
+    /// </summary>
+    public IReadOnlyList<Member> GetParticipants() =>
+        new[] { CreatedBy }
+            .Concat(_delegations.SelectMany(delegation => new[] { delegation.From, delegation.To }))
+            .Concat(Assignee is null ? [] : [Assignee])
+            .DistinctBy(member => member.Id)
+            .ToList();
 
     /// <summary>
     /// The Owner sees every task. Everyone sees the tasks they created, hold or took part in delegating.
