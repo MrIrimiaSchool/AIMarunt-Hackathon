@@ -1,7 +1,10 @@
 <Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="Solution Items/Directory.Build.props" />
+    <File Path="Solution Items/Directory.Packages.props" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Efficiency.Api/Efficiency.Api.csproj" />
-    <Project Path="src/Efficiency.Core/Efficiency.Core.csproj" />
     <Project Path="src/Efficiency.Domain/Efficiency.Domain.csproj" />
     <Project Path="src/Efficiency.Infrastructure/Efficiency.Infrastructure.csproj" />
   </Folder>

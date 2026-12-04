@@ -67,7 +67,7 @@ public sealed class TaskItem : IEntity
 
         var fromRank = from.RankIn(Group.Id)
             ?? throw new ForbiddenException("You can only delegate tasks of your own group.");
-        if (fromRank == AccessRole.Member)
+        if (fromRank < RoleRules.MinTaskDelegatorRole)
         {
             throw new ForbiddenException("Members cannot delegate tasks.");
         }

@@ -2,10 +2,12 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Infrastructure.Persistence.Repositories;
 
-public sealed class TaskRepository(EfficiencyDbContext db) : EfRepository<TaskItem>(db), ITaskRepository
+public sealed class TaskRepository(EfficiencyDbContext db, ILogger<TaskRepository> logger)
+    : EfRepository<TaskItem>(db, logger), ITaskRepository
 {
     protected override IQueryable<TaskItem> Query =>
         Db.Tasks

@@ -6,8 +6,11 @@ using Microsoft.AspNetCore.Mvc;
 namespace Efficiency.Api.Errors;
 
 public sealed class DomainExceptionHandler(
-    IProblemDetailsService problemDetails, ILogger<DomainExceptionHandler> logger) : IExceptionHandler
+    IProblemDetailsService problemDetails,
+    ILogger<DomainExceptionHandler> logger) : IExceptionHandler
 {
+    private readonly ILogger<DomainExceptionHandler> _logger = logger;
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -23,9 +26,17 @@ public sealed class DomainExceptionHandler(
 
         if (problem is null)
         {
+            // Not a business rule: the exception handler middleware logs it as an error and answers 500.
             return false;
         }
 
+        // Covers the rules checked outside the services too (entities, RoleRules, Guard).
+        _logger.LogWarning(
+            "{Method} {Path} answered {StatusCode}: {ExceptionType}: {Message}",
+            httpContext.Request.Method, httpContext.Request.Path, problem.Status, exception.GetType().Name,
+            exception.Message);
+
+        problem.Detail = exception.Message;
         httpContext.Response.StatusCode = problem.Status!.Value;
         return await problemDetails.TryWriteAsync(new ProblemDetailsContext
         {
