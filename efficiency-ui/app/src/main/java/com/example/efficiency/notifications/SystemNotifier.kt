@@ -8,12 +8,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.efficiency.MainActivity
 import com.example.efficiency.R
 import com.example.efficiency.data.remote.NotificationDto
+import com.example.efficiency.data.remote.NotificationType
 import java.time.OffsetDateTime
 
 /** Shows the member's notifications in the phone's notification shade. */
@@ -34,14 +36,14 @@ class SystemNotifier(private val context: Context) {
     fun show(notification: NotificationDto) {
         if (!canPost()) return
 
-        val title = context.getString(R.string.notification_task_completed_title)
-        val text = context.getString(R.string.notification_task_completed, notification.taskTitle, notification.actor.name)
+        val title = context.getString(notification.titleRes())
+        val text = context.getString(notification.messageRes(), notification.taskTitle, notification.actor.name)
 
         // The task title is confidential: on a locked screen only this neutral version is shown.
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_TASKS_COMPLETED)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
-            .setContentText(context.getString(R.string.notification_hidden_text))
+            .setContentText(context.getString(notification.hiddenTextRes()))
             .build()
 
         val built = NotificationCompat.Builder(context, CHANNEL_TASKS_COMPLETED)
@@ -96,4 +98,22 @@ class SystemNotifier(private val context: Context) {
         const val EXTRA_NOTIFICATION_ID = "notification_id"
         const val EXTRA_TASK_ID = "task_id"
     }
+}
+
+@StringRes
+fun NotificationDto.titleRes(): Int = when (type) {
+    NotificationType.TaskCompleted -> R.string.notification_task_completed_title
+    NotificationType.TaskAssigned -> R.string.notification_task_assigned_title
+}
+
+@StringRes
+fun NotificationDto.messageRes(): Int = when (type) {
+    NotificationType.TaskCompleted -> R.string.notification_task_completed
+    NotificationType.TaskAssigned -> R.string.notification_task_assigned
+}
+
+@StringRes
+private fun NotificationDto.hiddenTextRes(): Int = when (type) {
+    NotificationType.TaskCompleted -> R.string.notification_hidden_text
+    NotificationType.TaskAssigned -> R.string.notification_assigned_hidden_text
 }

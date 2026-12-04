@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.AssignmentInd
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,6 +49,8 @@ import com.example.efficiency.R
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.MemberType
 import com.example.efficiency.data.remote.NotificationDto
+import com.example.efficiency.data.remote.NotificationType
+import com.example.efficiency.notifications.messageRes
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.ErrorContent
 import com.example.efficiency.ui.common.LoadState
@@ -158,10 +161,14 @@ private fun NotificationCard(notification: NotificationDto, onClick: () -> Unit)
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            Icon(Icons.Filled.TaskAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Icon(
+                imageVector = if (notification.type == NotificationType.TaskAssigned) Icons.Filled.AssignmentInd else Icons.Filled.TaskAlt,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
-                    text = stringResource(R.string.notification_task_completed, notification.taskTitle, notification.actor.name),
+                    text = stringResource(notification.messageRes(), notification.taskTitle, notification.actor.name),
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (notification.isRead) FontWeight.Normal else FontWeight.SemiBold,
                 )

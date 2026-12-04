@@ -75,7 +75,7 @@ data class TaskDto(
 data class HealthDto(val status: String)
 
 @Serializable
-enum class NotificationType { TaskCompleted }
+enum class NotificationType { TaskCompleted, TaskAssigned }
 
 /** One notification for the logged-in member; the app builds the sentence it shows from these fields. */
 @Serializable

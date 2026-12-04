@@ -77,6 +77,7 @@ public sealed class TaskService(
         }
 
         await tasks.AddAsync(task, cancellationToken);
+        await NotifyAssignedAsync(task, actor, cancellationToken);
         return task;
     }
 
@@ -88,6 +89,7 @@ public sealed class TaskService(
 
         task.DelegateTo(actor, await GetAssigneeAsync(memberId, cancellationToken), clock.GetUtcNow());
         await tasks.UpdateAsync(task, cancellationToken);
+        await NotifyAssignedAsync(task, actor, cancellationToken);
         return task;
     }
 
@@ -133,6 +135,25 @@ public sealed class TaskService(
             await notifications.AddRangeAsync(completed, cancellationToken);
             await notificationPublisher.PublishAsync(completed, cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Tells the member who now holds the task that it was delegated to them. Nothing is sent when the task
+    /// is unassigned, when the holder is an AI agent, or when members delegate to themselves.
+    /// </summary>
+    private async Task NotifyAssignedAsync(TaskItem task, Member assignedBy, CancellationToken cancellationToken)
+    {
+        if (task.Assignee is not { Type: MemberType.Human } assignee || assignee.Id == assignedBy.Id)
+        {
+            return;
+        }
+
+        var assigned = new List<Notification>
+        {
+            new(assignee, NotificationType.TaskAssigned, task, assignedBy, clock.GetUtcNow()),
+        };
+        await notifications.AddRangeAsync(assigned, cancellationToken);
+        await notificationPublisher.PublishAsync(assigned, cancellationToken);
     }
 
     private async Task<TaskItem> GetVisibleAsync(Member actor, int id, CancellationToken cancellationToken)
