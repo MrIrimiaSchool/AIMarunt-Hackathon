@@ -32,6 +32,7 @@ import com.example.efficiency.R
 import com.example.efficiency.data.remote.AccessRole
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.ErrorContent
+import com.example.efficiency.ui.common.ThemeMenuButton
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.common.LoadingContent
 import com.example.efficiency.ui.common.PreviewData
@@ -96,6 +97,7 @@ fun DashboardScreen(
                     }
                 },
                 actions = {
+                    ThemeMenuButton()
                     IconButton(onClick = onLogout) {
                         Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = stringResource(R.string.cd_logout))
                     }

@@ -209,7 +209,7 @@ private fun UserHeader(member: MemberDto) {
 }
 
 @Composable
-private fun RoleSelector(
+internal fun RoleSelector(
     selected: AccessRole,
     allowed: List<AccessRole>,
     enabled: Boolean,

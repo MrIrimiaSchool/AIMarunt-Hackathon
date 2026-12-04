@@ -1,6 +1,5 @@
 package com.example.efficiency.ui.owner
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +15,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -32,7 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -45,14 +42,11 @@ import com.example.efficiency.ui.common.ButtonProgress
 import com.example.efficiency.ui.common.CharacterCounter
 import com.example.efficiency.ui.common.EmptyResults
 import com.example.efficiency.ui.common.ErrorContent
-import com.example.efficiency.ui.common.GroupAvatar
 import com.example.efficiency.ui.common.InputLimits
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.common.LoadingContent
 import com.example.efficiency.ui.common.MessageContent
-import com.example.efficiency.ui.common.Pill
 import com.example.efficiency.ui.common.PreviewData
-import com.example.efficiency.ui.common.RowDivider
 import com.example.efficiency.ui.common.SearchField
 import com.example.efficiency.ui.theme.EfficiencyTheme
 
@@ -162,35 +156,12 @@ private fun GroupList(groups: List<GroupSummary>, onOpenGroup: (Int) -> Unit) {
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(groups, key = { it.group.id }) { summary ->
-            GroupRow(summary = summary, onClick = { onOpenGroup(summary.group.id) })
-            RowDivider()
+            GroupCard(summary = summary, onClick = { onOpenGroup(summary.group.id) })
         }
-    }
-}
-
-@Composable
-private fun GroupRow(summary: GroupSummary, onClick: () -> Unit) {
-    val group = summary.group
-    ListItem(
-        modifier = Modifier.clickable(onClick = onClick),
-        leadingContent = { GroupAvatar(group) },
-        supportingContent = if (group.description.isNotBlank()) {
-            { Text(group.description, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-        } else {
-            null
-        },
-        trailingContent = {
-            Pill(
-                text = pluralStringResource(R.plurals.members_count, summary.memberCount, summary.memberCount),
-                container = MaterialTheme.colorScheme.surfaceVariant,
-                content = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        },
-    ) {
-        Text(group.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -244,7 +215,7 @@ private fun GroupsScreenPreview() {
     EfficiencyTheme {
         GroupsScreen(
             state = GroupsUiState(
-                groups = LoadState.Success(PreviewData.groups.map { GroupSummary(it, 3) }),
+                groups = LoadState.Success(PreviewData.groups.map { GroupSummary(it, PreviewData.members.drop(1)) }),
                 totalMembers = 4,
             ),
             snackbarHostState = remember { SnackbarHostState() },

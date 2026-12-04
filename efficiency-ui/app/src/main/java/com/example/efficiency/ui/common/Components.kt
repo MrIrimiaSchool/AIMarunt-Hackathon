@@ -248,6 +248,7 @@ fun <T> ChoiceChipsRow(
                 onClick = { onSelected(option) },
                 label = { Text(label(option)) },
                 enabled = enabled,
+                shape = RoundedCornerShape(50),
             )
         }
     }

@@ -9,6 +9,7 @@ import com.example.efficiency.data.repository.GroupRepository
 import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.data.repository.TaskRepository
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.data.settings.ThemePreferences
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
     }
 
     val sessionManager = SessionManager()
+    val themePreferences = ThemePreferences(context)
 
     private val okHttpClient = OkHttpClient.Builder()
         .addInterceptor(AuthInterceptor(sessionManager))

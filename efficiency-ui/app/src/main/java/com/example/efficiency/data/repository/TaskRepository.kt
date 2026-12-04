@@ -14,8 +14,8 @@ class TaskRepository(
     private val errors: ErrorMessageMapper,
 ) {
 
-    suspend fun getTasks(status: TaskStatus? = null): Result<List<TaskDto>> =
-        errors.safeApiCall { api.getTasks(status = status) }
+    suspend fun getTasks(status: TaskStatus? = null, groupId: Int? = null): Result<List<TaskDto>> =
+        errors.safeApiCall { api.getTasks(status = status, groupId = groupId) }
 
     suspend fun getTask(id: Int): Result<TaskDto> =
         errors.safeApiCall { api.getTask(id) }
