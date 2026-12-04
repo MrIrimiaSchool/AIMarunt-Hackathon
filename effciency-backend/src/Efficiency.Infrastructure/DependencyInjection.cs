@@ -18,6 +18,9 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString(ConnectionStringName)
             ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
 
+        // Fails at startup if the key is missing or malformed, rather than at the first save.
+        services.AddSingleton(AesGcmFieldEncryptor.FromBase64Key(configuration[AesGcmFieldEncryptor.ConfigurationKey]));
+
         services.AddDbContext<EfficiencyDbContext>(options => options.UseNpgsql(connectionString));
 
         services.AddScoped<IMemberRepository, MemberRepository>();

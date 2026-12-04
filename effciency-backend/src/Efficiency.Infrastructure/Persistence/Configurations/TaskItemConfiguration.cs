@@ -13,14 +13,16 @@ internal sealed class TaskItemConfiguration : IEntityTypeConfiguration<TaskItem>
         builder.HasKey(task => task.Id);
         builder.Property(task => task.Id).HasColumnName("id").UseIdentityAlwaysColumn();
 
+        // Title and description are stored encrypted (see EfficiencyDbContext), which makes them longer
+        // than the plain text, so the columns are unbounded text. The length limits are enforced by TaskItem.
         builder.Property(task => task.Title)
             .HasColumnName("title")
-            .HasMaxLength(TaskItem.MaxTitleLength)
+            .HasColumnType("text")
             .IsRequired();
 
         builder.Property(task => task.Description)
             .HasColumnName("description")
-            .HasMaxLength(TaskItem.MaxDescriptionLength)
+            .HasColumnType("text")
             .IsRequired();
 
         builder.Property(task => task.Priority)
