@@ -22,6 +22,58 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Efficiency.Domain.Entities.Group", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("groups", (string)null);
+                });
+
+            modelBuilder.Entity("Efficiency.Domain.Entities.GroupMembership", b =>
+                {
+                    b.Property<int>("member_id")
+                        .HasColumnType("integer")
+                        .HasColumnName("member_id");
+
+                    b.Property<int>("GroupId")
+                        .HasColumnType("integer")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("role");
+
+                    b.HasKey("member_id", "GroupId");
+
+                    b.HasIndex("GroupId");
+
+                    b.ToTable("group_members", (string)null);
+                });
+
             modelBuilder.Entity("Efficiency.Domain.Entities.Member", b =>
                 {
                     b.Property<int>("Id")
@@ -30,6 +82,12 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AccessRole")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("access_role");
 
                     b.Property<string>("Email")
                         .HasMaxLength(256)
@@ -74,38 +132,33 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                     b.ToTable("members", (string)null);
                 });
 
-            modelBuilder.Entity("Efficiency.Domain.Entities.Role", b =>
+            modelBuilder.Entity("Efficiency.Domain.Entities.TaskDelegation", b =>
                 {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
+                    b.Property<int>("task_id")
                         .HasColumnType("integer")
-                        .HasColumnName("id");
+                        .HasColumnName("task_id");
 
-                    NpgsqlPropertyBuilderExtensions.UseIdentityAlwaysColumn(b.Property<int>("Id"));
+                    b.Property<int>("Step")
+                        .HasColumnType("integer")
+                        .HasColumnName("step");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("description");
+                    b.Property<DateTimeOffset>("DelegatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("delegated_at");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("name");
+                    b.Property<int>("from_member_id")
+                        .HasColumnType("integer");
 
-                    b.PrimitiveCollection<string[]>("Permissions")
-                        .IsRequired()
-                        .HasColumnType("text[]")
-                        .HasColumnName("permissions");
+                    b.Property<int>("to_member_id")
+                        .HasColumnType("integer");
 
-                    b.HasKey("Id");
+                    b.HasKey("task_id", "Step");
 
-                    b.HasIndex("Name")
-                        .IsUnique();
+                    b.HasIndex("from_member_id");
 
-                    b.ToTable("roles", (string)null);
+                    b.HasIndex("to_member_id");
+
+                    b.ToTable("task_delegations", (string)null);
                 });
 
             modelBuilder.Entity("Efficiency.Domain.Entities.TaskItem", b =>
@@ -148,26 +201,63 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                     b.Property<int?>("assignee_id")
                         .HasColumnType("integer");
 
+                    b.Property<int>("created_by_id")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("group_id")
+                        .HasColumnType("integer");
+
                     b.HasKey("Id");
 
                     b.HasIndex("assignee_id");
 
+                    b.HasIndex("created_by_id");
+
+                    b.HasIndex("group_id");
+
                     b.ToTable("tasks", (string)null);
                 });
 
-            modelBuilder.Entity("member_roles", b =>
+            modelBuilder.Entity("Efficiency.Domain.Entities.GroupMembership", b =>
                 {
-                    b.Property<int>("member_id")
-                        .HasColumnType("integer");
+                    b.HasOne("Efficiency.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.Property<int>("role_id")
-                        .HasColumnType("integer");
+                    b.HasOne("Efficiency.Domain.Entities.Member", null)
+                        .WithMany("Memberships")
+                        .HasForeignKey("member_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.HasKey("member_id", "role_id");
+                    b.Navigation("Group");
+                });
 
-                    b.HasIndex("role_id");
+            modelBuilder.Entity("Efficiency.Domain.Entities.TaskDelegation", b =>
+                {
+                    b.HasOne("Efficiency.Domain.Entities.Member", "From")
+                        .WithMany()
+                        .HasForeignKey("from_member_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
-                    b.ToTable("member_roles");
+                    b.HasOne("Efficiency.Domain.Entities.TaskItem", null)
+                        .WithMany("Delegations")
+                        .HasForeignKey("task_id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Efficiency.Domain.Entities.Member", "To")
+                        .WithMany()
+                        .HasForeignKey("to_member_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("From");
+
+                    b.Navigation("To");
                 });
 
             modelBuilder.Entity("Efficiency.Domain.Entities.TaskItem", b =>
@@ -177,22 +267,33 @@ namespace Efficiency.Infrastructure.Persistence.Migrations
                         .HasForeignKey("assignee_id")
                         .OnDelete(DeleteBehavior.SetNull);
 
+                    b.HasOne("Efficiency.Domain.Entities.Member", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("created_by_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Efficiency.Domain.Entities.Group", "Group")
+                        .WithMany()
+                        .HasForeignKey("group_id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Assignee");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Group");
                 });
 
-            modelBuilder.Entity("member_roles", b =>
+            modelBuilder.Entity("Efficiency.Domain.Entities.Member", b =>
                 {
-                    b.HasOne("Efficiency.Domain.Entities.Member", null)
-                        .WithMany()
-                        .HasForeignKey("member_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                    b.Navigation("Memberships");
+                });
 
-                    b.HasOne("Efficiency.Domain.Entities.Role", null)
-                        .WithMany()
-                        .HasForeignKey("role_id")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+            modelBuilder.Entity("Efficiency.Domain.Entities.TaskItem", b =>
+                {
+                    b.Navigation("Delegations");
                 });
 #pragma warning restore 612, 618
         }

@@ -21,7 +21,7 @@ public static class DependencyInjection
         services.AddDbContext<EfficiencyDbContext>(options => options.UseNpgsql(connectionString));
 
         services.AddScoped<IMemberRepository, MemberRepository>();
-        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<IGroupRepository, GroupRepository>();
         services.AddScoped<ITaskRepository, TaskRepository>();
 
         services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();

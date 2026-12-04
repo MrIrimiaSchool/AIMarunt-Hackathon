@@ -1,8 +1,7 @@
+using Efficiency.Api.Auth;
 using Efficiency.Api.Contracts.Tasks;
-using Efficiency.Domain.Authorization;
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Enums;
-using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Efficiency.Api.Controllers;
@@ -11,34 +10,41 @@ namespace Efficiency.Api.Controllers;
 [Route("api/tasks")]
 public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
+    /// <summary>The Owner sees every task; others see the tasks of their groups.</summary>
     [HttpGet]
-    [Authorize(Policy = Permissions.TasksRead)]
     public async Task<ActionResult<IEnumerable<TaskResponse>>> GetAll(
-        [FromQuery] TaskItemStatus? status, [FromQuery] int? assigneeId, CancellationToken cancellationToken) =>
-        Ok((await taskService.GetAllAsync(status, assigneeId, cancellationToken)).Select(TaskResponse.From));
+        [FromQuery] TaskItemStatus? status, [FromQuery] int? assigneeId, [FromQuery] int? groupId,
+        CancellationToken cancellationToken) =>
+        Ok((await taskService.GetAllAsync(User.GetRequiredMemberId(), status, assigneeId, groupId, cancellationToken))
+            .Select(TaskResponse.From));
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = Permissions.TasksRead)]
     public async Task<ActionResult<TaskResponse>> GetById(int id, CancellationToken cancellationToken) =>
-        TaskResponse.From(await taskService.GetByIdAsync(id, cancellationToken));
+        TaskResponse.From(await taskService.GetByIdAsync(User.GetRequiredMemberId(), id, cancellationToken));
 
+    /// <summary>
+    /// The Owner creates tasks in any group; a Manager or TeamLead only in their own group; Members cannot.
+    /// </summary>
     [HttpPost]
-    [Authorize(Policy = Permissions.TasksWrite)]
     public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
-        var task = await taskService.CreateAsync(request.Title, request.Description, request.Priority, cancellationToken);
+        var task = await taskService.CreateAsync(
+            User.GetRequiredMemberId(), request.Title, request.Description, request.Priority, request.GroupId,
+            request.AssigneeId, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = task.Id }, TaskResponse.From(task));
     }
 
+    /// <summary>
+    /// Delegates the task: its holder hands it to a lower role in the task's group, at most 3 times per task.
+    /// Members cannot delegate.
+    /// </summary>
     [HttpPut("{id:int}/assignee")]
-    [Authorize(Policy = Permissions.TasksAssign)]
-    public async Task<ActionResult<TaskResponse>> Assign(
+    public async Task<ActionResult<TaskResponse>> Delegate(
         int id, AssignTaskRequest request, CancellationToken cancellationToken) =>
-        TaskResponse.From(await taskService.AssignAsync(id, request.MemberId, cancellationToken));
+        TaskResponse.From(await taskService.DelegateAsync(User.GetRequiredMemberId(), id, request.MemberId, cancellationToken));
 
     [HttpPut("{id:int}/status")]
-    [Authorize(Policy = Permissions.TasksChangeStatus)]
     public async Task<ActionResult<TaskResponse>> ChangeStatus(
         int id, ChangeStatusRequest request, CancellationToken cancellationToken) =>
-        TaskResponse.From(await taskService.ChangeStatusAsync(id, request.Status, cancellationToken));
+        TaskResponse.From(await taskService.ChangeStatusAsync(User.GetRequiredMemberId(), id, request.Status, cancellationToken));
 }

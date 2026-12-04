@@ -2,17 +2,17 @@
 
 GET {{baseUrl}}/api/health
 
-### Log in as the bootstrap Admin (SeedAdmin in appsettings.Development.json)
+### Log in as the bootstrap Owner (SeedOwner in appsettings.Development.json)
 # @name login
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
-{ "username": "admin", "password": "Admin123!dev" }
+{ "username": "owner", "password": "Owner123!dev" }
 
 ###
 @token = {{login.response.body.accessToken}}
 
-### Register a new human member (gets the Contributor role)
+### Register a new human member (access role Member, no group until a Manager or the Owner adds them)
 POST {{baseUrl}}/api/auth/register
 Content-Type: application/json
 
@@ -22,56 +22,67 @@ Content-Type: application/json
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}
 
-###
+### Owner: every member. Others: themselves and the members of their groups.
 GET {{baseUrl}}/api/members
 Authorization: Bearer {{token}}
 
-###
+### Owner only: organization-wide role (Owner, Manager, TeamLead, Member)
+PUT {{baseUrl}}/api/members/2/access-role
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "role": "TeamLead" }
+
+### Create a member without credentials (e.g. an AI agent) directly in a group
 POST {{baseUrl}}/api/members
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Agent clasificare emailuri", "type": "Agent" }
+{ "name": "Agent clasificare emailuri", "type": "Agent", "groupId": 1, "role": "Member" }
 
 ###
-PUT {{baseUrl}}/api/members/2/roles
+GET {{baseUrl}}/api/groups
+Authorization: Bearer {{token}}
+
+### Owner only
+POST {{baseUrl}}/api/groups
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "roles": ["Manager"] }
+{ "name": "Marketing", "description": "Campanii și comunicare." }
 
 ###
-GET {{baseUrl}}/api/roles
+GET {{baseUrl}}/api/groups/1/members
 Authorization: Bearer {{token}}
 
-###
-GET {{baseUrl}}/api/roles/permissions
-Authorization: Bearer {{token}}
-
-###
-POST {{baseUrl}}/api/roles
+### Add a member to a group or change their group role (Manager, TeamLead, Member; never above their access role)
+PUT {{baseUrl}}/api/groups/1/members/2
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Viewer", "description": "Read-only access.", "permissions": ["members.read", "tasks.read"] }
+{ "role": "TeamLead" }
 
 ###
-GET {{baseUrl}}/api/tasks?status=ToDo
+DELETE {{baseUrl}}/api/groups/2/members/2
 Authorization: Bearer {{token}}
 
 ###
+GET {{baseUrl}}/api/tasks?status=ToDo&groupId=1
+Authorization: Bearer {{token}}
+
+### Owner: any group. Manager / TeamLead: own group only. Members cannot create tasks.
 POST {{baseUrl}}/api/tasks
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High" }
+{ "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High", "groupId": 1, "assigneeId": 3 }
 
-###
+### Delegate: only the holder, only to a lower role in the task's group, at most 3 times per task
 PUT {{baseUrl}}/api/tasks/1/assignee
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "memberId": 2 }
+{ "memberId": 4 }
 
 ###
 PUT {{baseUrl}}/api/tasks/1/status

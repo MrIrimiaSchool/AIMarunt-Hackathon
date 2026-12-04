@@ -1,4 +1,3 @@
-using Efficiency.Domain.Authorization;
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
@@ -12,8 +11,8 @@ namespace Efficiency.Infrastructure.Persistence;
 public static class SeedData
 {
     /// <summary>
-    /// Applies pending migrations, keeps the system roles in sync with the code, creates the bootstrap
-    /// Admin from the "SeedAdmin" configuration section and, on an empty database, adds demo members and tasks.
+    /// Applies pending migrations, creates the bootstrap Owner from the "SeedOwner" configuration section when
+    /// there is no Owner yet and, when there are no groups, adds demo groups, members and tasks.
     /// </summary>
     public static async Task ApplyAsync(IServiceProvider services, IConfiguration configuration)
     {
@@ -22,83 +21,104 @@ public static class SeedData
 
         await provider.GetRequiredService<EfficiencyDbContext>().Database.MigrateAsync();
 
-        await SyncSystemRolesAsync(provider.GetRequiredService<IRoleRepository>());
-        await SeedAdminAsync(provider, configuration.GetSection("SeedAdmin"));
-        await SeedDemoDataAsync(provider);
-    }
-
-    private static async Task SyncSystemRolesAsync(IRoleRepository roles)
-    {
-        var existing = await roles.GetByNamesAsync(SystemRoles.All.Select(definition => definition.Name));
-
-        foreach (var definition in SystemRoles.All)
+        var owner = await SeedOwnerAsync(provider, configuration.GetSection("SeedOwner"));
+        if (owner is not null)
         {
-            var role = existing.FirstOrDefault(role => role.Name == definition.Name);
-            if (role is null)
-            {
-                await roles.AddAsync(new Role(definition.Name, definition.Description, definition.Permissions));
-            }
-            else
-            {
-                role.Update(definition.Description, definition.Permissions);
-                await roles.UpdateAsync(role);
-            }
+            await SeedDemoDataAsync(provider, owner);
         }
     }
 
-    private static async Task SeedAdminAsync(IServiceProvider provider, IConfigurationSection section)
+    private static async Task<Member?> SeedOwnerAsync(IServiceProvider provider, IConfigurationSection section)
     {
+        var members = provider.GetRequiredService<IMemberRepository>();
+        var existing = (await members.GetAllAsync()).FirstOrDefault(member => member.IsOwner);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
         var username = section["Username"];
         var email = section["Email"];
         var password = section["Password"];
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
         {
-            return;
+            return null;
         }
 
-        var members = provider.GetRequiredService<IMemberRepository>();
-        if (await members.GetByUsernameAsync(Member.NormalizeUsername(username)) is not null)
-        {
-            return;
-        }
-
-        var memberService = provider.GetRequiredService<IMemberService>();
-        var admin = await memberService.RegisterAsync(section["Name"] ?? "Administrator", username, email, password);
-        await memberService.AssignRolesAsync(admin.Id, [SystemRoles.Admin]);
+        var owner = await members.GetByUsernameAsync(Member.NormalizeUsername(username))
+            ?? await provider.GetRequiredService<IMemberService>()
+                .RegisterAsync(section["Name"] ?? "Owner", username, email, password);
+        owner.SetAccessRole(AccessRole.Owner);
+        await members.UpdateAsync(owner);
+        return owner;
     }
 
-    private static async Task SeedDemoDataAsync(IServiceProvider provider)
+    private static async Task SeedDemoDataAsync(IServiceProvider provider, Member owner)
     {
-        var tasks = provider.GetRequiredService<ITaskRepository>();
-        if ((await tasks.GetAllAsync()).Count > 0)
+        var groups = provider.GetRequiredService<IGroupRepository>();
+        if ((await groups.GetAllAsync()).Count > 0)
         {
             return;
         }
 
         var members = provider.GetRequiredService<IMemberRepository>();
+        var tasks = provider.GetRequiredService<ITaskRepository>();
         var now = DateTimeOffset.UtcNow;
 
-        var ana = await AddMemberAsync(members, "Ana Popescu", MemberType.Human);
-        await AddMemberAsync(members, "Mihai Ionescu", MemberType.Human);
-        var analyst = await AddMemberAsync(members, "Analist documente", MemberType.Agent);
-        await AddMemberAsync(members, "Redactor rapoarte", MemberType.Agent);
+        var sales = new Group("Vânzări", "Echipa de vânzări.");
+        var legal = new Group("Juridic", "Contracte și conformitate.");
+        await groups.AddAsync(sales);
+        await groups.AddAsync(legal);
 
-        var report = new TaskItem("Raport lunar de vânzări", "Sumar pe regiuni pentru noiembrie.", TaskPriority.High, now);
-        report.AssignTo(analyst);
+        var existing = await members.GetAllAsync();
+        var ana = await AddMemberAsync(members, existing, "Ana Popescu", MemberType.Human, AccessRole.Manager,
+            (sales, AccessRole.Manager), (legal, AccessRole.TeamLead));
+        var mihai = await AddMemberAsync(members, existing, "Mihai Ionescu", MemberType.Human, AccessRole.TeamLead,
+            (sales, AccessRole.TeamLead));
+        var analyst = await AddMemberAsync(members, existing, "Analist documente", MemberType.Agent, AccessRole.Member,
+            (sales, AccessRole.Member));
+        var writer = await AddMemberAsync(members, existing, "Redactor rapoarte", MemberType.Agent, AccessRole.Member,
+            (legal, AccessRole.Member));
+
+        // Owner → Manager → TeamLead → Member: the full chain of 3 delegations.
+        var report = new TaskItem("Raport lunar de vânzări", "Sumar pe regiuni pentru noiembrie.", TaskPriority.High, sales, owner, now);
+        report.DelegateTo(owner, ana, now);
+        report.DelegateTo(ana, mihai, now);
+        report.DelegateTo(mihai, analyst, now);
         report.ChangeStatus(TaskItemStatus.InProgress);
         await tasks.AddAsync(report);
 
-        var review = new TaskItem("Verificare contract furnizor", "Clauzele de confidențialitate.", TaskPriority.Medium, now);
-        review.AssignTo(ana);
+        var review = new TaskItem("Verificare contract furnizor", "Clauzele de confidențialitate.", TaskPriority.Medium, legal, owner, now);
+        review.DelegateTo(owner, ana, now);
+        review.DelegateTo(ana, writer, now);
         await tasks.AddAsync(review);
 
-        await tasks.AddAsync(new TaskItem("Pregătire prezentare client", null, TaskPriority.Low, now));
+        await tasks.AddAsync(new TaskItem("Pregătire prezentare client", null, TaskPriority.Low, sales, ana, now));
     }
 
-    private static async Task<Member> AddMemberAsync(IMemberRepository members, string name, MemberType type)
+    private static async Task<Member> AddMemberAsync(
+        IMemberRepository members, IReadOnlyList<Member> existing, string name, MemberType type,
+        AccessRole accessRole, params (Group Group, AccessRole Role)[] memberships)
     {
-        var member = new Member(name, type);
-        await members.AddAsync(member);
+        // Databases seeded before groups existed already have these demo members.
+        var member = existing.FirstOrDefault(member => member.Name == name && member.Type == type)
+            ?? new Member(name, type);
+
+        member.SetAccessRole(accessRole);
+        foreach (var (group, role) in memberships)
+        {
+            member.SetGroupRole(group, role);
+        }
+
+        if (member.Id == 0)
+        {
+            await members.AddAsync(member);
+        }
+        else
+        {
+            await members.UpdateAsync(member);
+        }
+
         return member;
     }
 }

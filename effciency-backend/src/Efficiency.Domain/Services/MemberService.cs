@@ -9,21 +9,45 @@ namespace Efficiency.Domain.Services;
 
 public sealed class MemberService(
     IMemberRepository members,
-    IRoleRepository roles,
+    IGroupRepository groups,
     IPasswordHasher passwordHasher) : IMemberService
 {
     public const int MinPasswordLength = 8;
     public const int MaxPasswordLength = 128;
 
-    public Task<IReadOnlyList<Member>> GetAllAsync(CancellationToken cancellationToken = default) =>
-        members.GetAllAsync(cancellationToken);
-
-    public async Task<Member> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
-        await members.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Member", id);
-
-    public async Task<Member> CreateAsync(string name, MemberType type, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Member>> GetAllAsync(int actorId, CancellationToken cancellationToken = default)
     {
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        if (actor.IsOwner)
+        {
+            return await members.GetAllAsync(cancellationToken);
+        }
+
+        var visible = await members.GetInGroupsAsync(actor.GroupIds, cancellationToken);
+        return visible.Any(member => member.Id == actor.Id) ? visible : [actor, .. visible];
+    }
+
+    public async Task<Member> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default)
+    {
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        var member = await members.GetRequiredAsync(id, cancellationToken);
+        return actor.CanSee(member)
+            ? member
+            : throw new ForbiddenException("You can only see the members of your own groups.");
+    }
+
+    public async Task<Member> CreateAsync(
+        int actorId, string name, MemberType type, int groupId, AccessRole groupRole,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        var group = await groups.GetByIdAsync(groupId, cancellationToken) ?? throw new NotFoundException("Group", groupId);
+        RoleRules.EnsureCanManageGroupMember(actor, groupId, currentRole: null, newRole: groupRole);
+
         var member = new Member(name, type);
+        member.SetAccessRole(groupRole);
+        member.SetGroupRole(group, groupRole);
+
         await members.AddAsync(member, cancellationToken);
         return member;
     }
@@ -41,8 +65,6 @@ public sealed class MemberService(
         }
 
         var member = Member.Register(name, normalizedUsername, normalizedEmail, passwordHasher.Hash(password));
-        member.AssignRoles(await GetRolesAsync([SystemRoles.Default], cancellationToken));
-
         await members.AddAsync(member, cancellationToken);
         return member;
     }
@@ -65,34 +87,25 @@ public sealed class MemberService(
         return passwordHasher.Verify(login.Password, member.PasswordHash!, member.PasswordSalt!) ? member : null;
     }
 
-    public async Task<Member> AssignRolesAsync(
-        int memberId, IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken = default)
+    public async Task<Member> SetAccessRoleAsync(
+        int actorId, int memberId, AccessRole role, CancellationToken cancellationToken = default)
     {
-        var member = await GetByIdAsync(memberId, cancellationToken);
-        var newRoles = await GetRolesAsync(roleNames, cancellationToken);
-
-        var losesAdmin = member.HasRole(SystemRoles.Admin) && newRoles.All(role => role.Name != SystemRoles.Admin);
-        if (losesAdmin && await members.CountWithRoleAsync(SystemRoles.Admin, cancellationToken) <= 1)
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        if (!actor.IsOwner)
         {
-            throw new DomainException("The last Admin cannot lose the Admin role.");
+            throw new ForbiddenException("Only the Owner can change access roles.");
         }
 
-        member.AssignRoles(newRoles);
+        var member = await members.GetRequiredAsync(memberId, cancellationToken);
+        var losesOwner = member.IsOwner && role != AccessRole.Owner;
+        if (losesOwner && await members.CountWithAccessRoleAsync(AccessRole.Owner, cancellationToken) <= 1)
+        {
+            throw new DomainException("The last Owner cannot lose the Owner role.");
+        }
+
+        member.SetAccessRole(role);
         await members.UpdateAsync(member, cancellationToken);
         return member;
-    }
-
-    private async Task<IReadOnlyList<Role>> GetRolesAsync(
-        IReadOnlyCollection<string> roleNames, CancellationToken cancellationToken)
-    {
-        var found = await roles.GetByNamesAsync(roleNames, cancellationToken);
-        var missing = roleNames.Except(found.Select(role => role.Name)).ToArray();
-        if (missing.Length > 0)
-        {
-            throw new DomainException($"Unknown role(s): {string.Join(", ", missing)}.");
-        }
-
-        return found;
     }
 
     private static void ValidatePassword(string? password)

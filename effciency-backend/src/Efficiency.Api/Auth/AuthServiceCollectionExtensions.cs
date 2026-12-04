@@ -1,4 +1,3 @@
-using Efficiency.Domain.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -10,9 +9,9 @@ namespace Efficiency.Api.Auth;
 public static class AuthServiceCollectionExtensions
 {
     /// <summary>
-    /// JWT bearer authentication plus one authorization policy per permission
-    /// (use <c>[Authorize(Policy = Permissions.X)]</c>). Every endpoint requires an
-    /// authenticated member unless it is marked <c>[AllowAnonymous]</c>.
+    /// JWT bearer authentication. Every endpoint requires an authenticated member unless it is marked
+    /// <c>[AllowAnonymous]</c>; what a member may do (role hierarchy, groups, delegation) is decided by the
+    /// domain services, which answer 403 through <see cref="Domain.Exceptions.ForbiddenException"/>.
     /// </summary>
     public static IServiceCollection AddJwtAuth(this IServiceCollection services, IConfiguration configuration)
     {
@@ -37,18 +36,13 @@ public static class AuthServiceCollectionExtensions
                     IssuerSigningKey = new SymmetricSecurityKey(jwt.GetSigningKeyBytes()),
                     ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
                     NameClaimType = JwtRegisteredClaimNames.UniqueName,
-                    RoleClaimType = AuthClaims.Role,
+                    RoleClaimType = AuthClaims.AccessRole,
                     ClockSkew = TimeSpan.FromSeconds(30)
                 };
             });
 
-        var authorization = services.AddAuthorizationBuilder()
+        services.AddAuthorizationBuilder()
             .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
-
-        foreach (var permission in Permissions.All)
-        {
-            authorization.AddPolicy(permission, policy => policy.RequireClaim(AuthClaims.Permission, permission));
-        }
 
         return services;
     }

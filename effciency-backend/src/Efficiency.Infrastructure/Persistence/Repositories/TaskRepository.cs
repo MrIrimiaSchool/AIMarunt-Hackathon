@@ -8,10 +8,17 @@ namespace Efficiency.Infrastructure.Persistence.Repositories;
 public sealed class TaskRepository(EfficiencyDbContext db) : EfRepository<TaskItem>(db), ITaskRepository
 {
     protected override IQueryable<TaskItem> Query =>
-        Db.Tasks.Include(task => task.Assignee).ThenInclude(member => member!.Roles);
+        Db.Tasks
+            .Include(task => task.Group)
+            .Include(task => task.CreatedBy)
+            .Include(task => task.Assignee)
+            .Include(task => task.Delegations).ThenInclude(delegation => delegation.From)
+            .Include(task => task.Delegations).ThenInclude(delegation => delegation.To)
+            .AsSplitQuery();
 
     public async Task<IReadOnlyList<TaskItem>> FindAsync(
-        TaskItemStatus? status, int? assigneeId, CancellationToken cancellationToken = default)
+        TaskItemStatus? status, int? assigneeId, IReadOnlyCollection<int>? groupIds,
+        CancellationToken cancellationToken = default)
     {
         var query = Query;
         if (status is not null)
@@ -22,6 +29,12 @@ public sealed class TaskRepository(EfficiencyDbContext db) : EfRepository<TaskIt
         if (assigneeId is not null)
         {
             query = query.Where(task => task.Assignee != null && task.Assignee.Id == assigneeId);
+        }
+
+        if (groupIds is not null)
+        {
+            var ids = groupIds.ToArray();
+            query = query.Where(task => ids.Contains(task.Group.Id));
         }
 
         return await query.OrderBy(task => task.Id).ToListAsync(cancellationToken);

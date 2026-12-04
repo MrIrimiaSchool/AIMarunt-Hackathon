@@ -12,7 +12,7 @@ public static class DependencyInjection
         services.TryAddSingleton(TimeProvider.System);
 
         services.AddScoped<IMemberService, MemberService>();
-        services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IGroupService, GroupService>();
         services.AddScoped<ITaskService, TaskService>();
 
         return services;
