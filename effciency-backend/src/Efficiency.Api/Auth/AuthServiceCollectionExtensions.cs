@@ -1,3 +1,5 @@
+using Efficiency.Domain.Authorization;
+using Efficiency.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.Options;
@@ -42,8 +44,18 @@ public static class AuthServiceCollectionExtensions
             });
 
         services.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+            .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+            .AddPolicy(AuthPolicies.Owner, policy => RequireAtLeast(policy, AccessRole.Owner))
+            .AddPolicy(AuthPolicies.GroupAdministrator,
+                policy => RequireAtLeast(policy, RoleRules.MinGroupAdministratorRole))
+            .AddPolicy(AuthPolicies.TaskCreator, policy => RequireAtLeast(policy, RoleRules.MinTaskCreatorRole))
+            .AddPolicy(AuthPolicies.TaskDelegator, policy => RequireAtLeast(policy, RoleRules.MinTaskDelegatorRole));
 
         return services;
     }
+
+    /// <summary>The access role <paramref name="minimum"/> or any role above it.</summary>
+    private static void RequireAtLeast(AuthorizationPolicyBuilder policy, AccessRole minimum) =>
+        policy.RequireAuthenticatedUser().RequireRole(
+            Enum.GetValues<AccessRole>().Where(role => role >= minimum).Select(role => role.ToString()));
 }

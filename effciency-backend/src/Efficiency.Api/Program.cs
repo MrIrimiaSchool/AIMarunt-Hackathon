@@ -1,7 +1,8 @@
 using System.Text.Json.Serialization;
+using Efficiency.Api;
 using Efficiency.Api.Auth;
 using Efficiency.Api.Errors;
-using Efficiency.Core;
+using Efficiency.Api.Logging;
 using Efficiency.Infrastructure;
 using Efficiency.Infrastructure.Persistence;
 
@@ -14,13 +15,19 @@ builder.Services
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
-
+builder.Services.AddActivityLog();
+builder.Services.AddServices();
 builder.Services.AddJwtAuth(builder.Configuration);
-builder.Services.AddCore();
 builder.Services.AddInfrastructure(builder.Configuration);
-
+builder.Services.AddLogging(loggingBuilder =>
+{
+    loggingBuilder.AddConsole();
+    loggingBuilder.AddDebug();
+});
 var app = builder.Build();
 
+// First, so the activity log sees each request's final status, after the exception handler answered.
+app.UseMiddleware<ActivityLogMiddleware>();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())

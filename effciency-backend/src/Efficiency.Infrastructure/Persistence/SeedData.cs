@@ -1,10 +1,12 @@
 using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
+using Efficiency.Domain.Logging;
 using Efficiency.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Infrastructure.Persistence;
 
@@ -18,17 +20,39 @@ public static class SeedData
     {
         await using var scope = services.CreateAsyncScope();
         var provider = scope.ServiceProvider;
+        var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SeedData));
+        var activityLog = provider.GetRequiredService<ICustomLogger>();
 
-        await provider.GetRequiredService<EfficiencyDbContext>().Database.MigrateAsync();
-
-        var owner = await SeedOwnerAsync(provider, configuration.GetSection("SeedOwner"));
-        if (owner is not null)
+        try
         {
-            await SeedDemoDataAsync(provider, owner);
+            var database = provider.GetRequiredService<EfficiencyDbContext>().Database;
+            var pending = (await database.GetPendingMigrationsAsync()).ToList();
+            await database.MigrateAsync();
+            if (pending.Count > 0)
+            {
+                activityLog.Log(ActivityLogEntry.Server(
+                    "DatabaseMigrated", $"Applied {pending.Count} migration(s): {string.Join(", ", pending)}."));
+            }
+
+            var owner = await SeedOwnerAsync(provider, configuration.GetSection("SeedOwner"), logger, activityLog);
+            if (owner is not null)
+            {
+                await SeedDemoDataAsync(provider, owner, activityLog);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Applying the database migrations or seeding the data failed.");
+            activityLog.Log(ActivityLogEntry.Server(
+                "SeedFailed",
+                $"Applying the database migrations or seeding the data failed: {exception.GetType().Name}: {exception.Message}",
+                alert: true));
+            throw;
         }
     }
 
-    private static async Task<Member?> SeedOwnerAsync(IServiceProvider provider, IConfigurationSection section)
+    private static async Task<Member?> SeedOwnerAsync(
+        IServiceProvider provider, IConfigurationSection section, ILogger logger, ICustomLogger activityLog)
     {
         var members = provider.GetRequiredService<IMemberRepository>();
         var existing = (await members.GetAllAsync()).FirstOrDefault(member => member.IsOwner);
@@ -42,6 +66,13 @@ public static class SeedData
         var password = section["Password"];
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
         {
+            logger.LogWarning(
+                "There is no Owner and the {Section} configuration section lacks a Username, Email or Password: " +
+                "no Owner and no demo data were seeded.", section.Path);
+            activityLog.Log(ActivityLogEntry.Server(
+                "SeedOwnerSkipped",
+                $"There is no Owner and the {section.Path} configuration section lacks a Username, Email or Password.",
+                alert: true));
             return null;
         }
 
@@ -50,10 +81,13 @@ public static class SeedData
                 .RegisterAsync(section["Name"] ?? "Owner", username, email, password);
         owner.SetAccessRole(AccessRole.Owner);
         await members.UpdateAsync(owner);
+        activityLog.Log(new ActivityLogEntry(
+            LogSource.Server, owner.Username, owner.AccessRole.ToString(), "SeedOwner",
+            $"Member {owner.Id} was made the Owner from the {section.Path} configuration section."));
         return owner;
     }
 
-    private static async Task SeedDemoDataAsync(IServiceProvider provider, Member owner)
+    private static async Task SeedDemoDataAsync(IServiceProvider provider, Member owner, ICustomLogger activityLog)
     {
         var groups = provider.GetRequiredService<IGroupRepository>();
         if ((await groups.GetAllAsync()).Count > 0)
@@ -94,6 +128,8 @@ public static class SeedData
         await tasks.AddAsync(review);
 
         await tasks.AddAsync(new TaskItem("Pregătire prezentare client", null, TaskPriority.Low, sales, ana, now));
+
+        activityLog.Log(ActivityLogEntry.Server("SeedDemoData", "Added the demo groups, members and tasks."));
     }
 
     private static async Task<Member> AddMemberAsync(

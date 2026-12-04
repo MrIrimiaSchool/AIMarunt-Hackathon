@@ -2,12 +2,16 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Exceptions;
 using Efficiency.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace Efficiency.Infrastructure.Persistence.Repositories;
 
-public abstract class EfRepository<T>(EfficiencyDbContext db) : IRepository<T> where T : class, IEntity
+public abstract class EfRepository<T>(EfficiencyDbContext db, ILogger logger) : IRepository<T>
+    where T : class, IEntity
 {
+    private readonly ILogger _logger = logger;
+
     protected EfficiencyDbContext Db => db;
 
     /// <summary>The query every read starts from; override to include navigations.</summary>
@@ -44,6 +48,7 @@ public abstract class EfRepository<T>(EfficiencyDbContext db) : IRepository<T> w
         catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             // A concurrent request got past the service's duplicate check; the unique index is the final guard.
+            _logger.LogWarning(ex, "Saving a {Entity} broke a unique index.", typeof(T).Name);
             db.ChangeTracker.Clear();
             throw new ConflictException($"This {typeof(T).Name.ToLowerInvariant()} conflicts with an existing one.");
         }
