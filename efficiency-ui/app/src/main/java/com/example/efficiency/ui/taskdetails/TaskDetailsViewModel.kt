@@ -14,6 +14,7 @@ import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.data.session.canChangeStatus
 import com.example.efficiency.data.session.canDelegate
 import com.example.efficiency.data.session.canReceiveFrom
+import com.example.efficiency.data.session.rankIn
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.navigation.TaskDetailsDestination
 import kotlinx.coroutines.channels.Channel
@@ -92,11 +93,17 @@ class TaskDetailsViewModel(
         (_uiState.value.task as? LoadState.Success)?.data?.takeIf { !_uiState.value.isUpdating }
 
     private fun showTask(task: TaskDto) {
+        _uiState.update { it.copy(task = LoadState.Success(task)) }
+        refreshPermissions()
+    }
+
+    private fun refreshPermissions() {
         val member = sessionManager.currentMember
-        _uiState.update {
-            it.copy(
-                task = LoadState.Success(task),
-                canDelegate = member?.canDelegate(task) == true,
+        _uiState.update { state ->
+            val task = (state.task as? LoadState.Success)?.data ?: return@update state
+            val holderRank = state.people[(task.assignee ?: task.createdBy).id]?.rankIn(task.group.id)
+            state.copy(
+                canDelegate = member?.canDelegate(task, holderRank) == true,
                 canChangeStatus = member?.canChangeStatus(task) == true,
             )
         }
@@ -124,6 +131,7 @@ class TaskDetailsViewModel(
         viewModelScope.launch {
             memberRepository.getMembers().onSuccess { members ->
                 _uiState.update { state -> state.copy(people = members.associateBy { it.id }) }
+                refreshPermissions()
             }
         }
     }

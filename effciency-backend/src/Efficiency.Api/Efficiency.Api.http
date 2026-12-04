@@ -78,7 +78,7 @@ Content-Type: application/json
 
 { "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High", "groupId": 1, "assigneeId": 3 }
 
-### Delegate: only the holder (or the Owner), only to a lower role in the task's group, at most 3 times per task
+### Delegate: the holder, the Owner, or someone in the group ranked above the holder; only to a lower role in the task's group, at most 3 times per task
 PUT {{baseUrl}}/api/tasks/1/assignee
 Authorization: Bearer {{token}}
 Content-Type: application/json

@@ -21,11 +21,13 @@ val MemberDto.managedGroups get() = groups.filter { it.role >= AccessRole.Manage
 
 val MemberDto.canAddMembers: Boolean get() = isOwner || managedGroups.isNotEmpty()
 
-fun MemberDto.canDelegate(task: TaskDto): Boolean =
-    task.status != TaskStatus.Done &&
-        task.remainingDelegations > 0 &&
-        ((task.assignee ?: task.createdBy).id == id || isOwner) &&
-        (rankIn(task.group.id) ?: AccessRole.Member) > AccessRole.Member
+fun MemberDto.canDelegate(task: TaskDto, holderRank: AccessRole? = null): Boolean {
+    if (task.status == TaskStatus.Done || task.remainingDelegations <= 0) return false
+    val ownRank = rankIn(task.group.id) ?: return false
+    if (ownRank == AccessRole.Member) return false
+    val holder = task.assignee ?: task.createdBy
+    return holder.id == id || isOwner || (holderRank != null && holderRank < ownRank)
+}
 
 fun MemberDto.canChangeStatus(task: TaskDto): Boolean =
     isOwner ||
