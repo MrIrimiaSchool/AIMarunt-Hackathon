@@ -12,19 +12,7 @@ namespace Efficiency.Api.Controllers;
 [Route("api/auth")]
 public sealed class AuthController(IMemberService memberService, JwtTokenService tokenService) : ControllerBase
 {
-    /// <summary>Creates a human member with the Member access role and no group yet, and returns an access token.</summary>
-    [AllowAnonymous]
-    [HttpPost("register")]
-    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
-    {
-        var member = await memberService.RegisterAsync(
-            request.Name, request.Username, request.Email, request.Password, cancellationToken);
-
-        return CreatedAtAction(
-            nameof(MembersController.GetById), "Members", new { id = member.Id },
-            AuthResponse.From(tokenService.CreateToken(member), member));
-    }
-
+    /// <summary>There is no public sign-up: the Owner creates users via api/members/users.</summary>
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken)

@@ -2,11 +2,15 @@ package com.example.efficiency.ui.team
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.efficiency.data.remote.AccessRole
+import com.example.efficiency.data.remote.GroupDto
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.MemberType
 import com.example.efficiency.data.repository.MemberRepository
-import com.example.efficiency.data.session.Permissions
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.data.session.canAddMembers
+import com.example.efficiency.data.session.managedGroups
+import com.example.efficiency.ui.common.DirectoryFilter
 import com.example.efficiency.ui.common.InputLimits
 import com.example.efficiency.ui.common.LoadState
 import kotlinx.coroutines.channels.Channel
@@ -19,26 +23,33 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class AddMemberForm(
+    val groups: List<GroupDto>,
     val name: String = "",
-    val type: MemberType = MemberType.Human,
+    val type: MemberType = MemberType.Agent,
+    val groupId: Int? = groups.singleOrNull()?.id,
+    val role: AccessRole = AccessRole.Member,
     val isSaving: Boolean = false,
 ) {
-    val canAdd: Boolean get() = name.isNotBlank() && !isSaving
+    val roles: List<AccessRole>
+        get() = if (type == MemberType.Agent) listOf(AccessRole.Member) else listOf(AccessRole.TeamLead, AccessRole.Member)
+
+    val canAdd: Boolean get() = name.isNotBlank() && groupId != null && !isSaving
 }
 
 data class TeamUiState(
     val members: LoadState<List<MemberDto>> = LoadState.Loading,
     val addMemberForm: AddMemberForm? = null,
     val canAddMember: Boolean = false,
+    val filter: DirectoryFilter = DirectoryFilter(),
 )
 
 class TeamViewModel(
     private val memberRepository: MemberRepository,
-    sessionManager: SessionManager,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        TeamUiState(canAddMember = sessionManager.can(Permissions.MEMBERS_WRITE)),
+        TeamUiState(canAddMember = sessionManager.currentMember?.canAddMembers == true),
     )
     val uiState: StateFlow<TeamUiState> = _uiState.asStateFlow()
 
@@ -54,9 +65,14 @@ class TeamViewModel(
         loadMembers()
     }
 
+    fun onQueryChange(query: String) = _uiState.update { it.copy(filter = it.filter.copy(query = query)) }
+
+    fun onRoleFilterChange(role: AccessRole?) = _uiState.update { it.copy(filter = it.filter.copy(role = role)) }
+
     fun onAddMemberClick() {
         if (!_uiState.value.canAddMember) return
-        _uiState.update { it.copy(addMemberForm = AddMemberForm()) }
+        val groups = sessionManager.currentMember?.managedGroups.orEmpty().map { GroupDto(it.groupId, it.groupName) }
+        _uiState.update { it.copy(addMemberForm = AddMemberForm(groups = groups)) }
     }
 
     fun onAddMemberDismiss() {
@@ -65,14 +81,21 @@ class TeamViewModel(
 
     fun onNameChange(name: String) = updateForm { it.copy(name = name.take(InputLimits.MEMBER_NAME)) }
 
-    fun onTypeChange(type: MemberType) = updateForm { it.copy(type = type) }
+    fun onTypeChange(type: MemberType) = updateForm { form ->
+        form.copy(type = type).let { it.copy(role = if (it.role in it.roles) it.role else AccessRole.Member) }
+    }
+
+    fun onGroupChange(groupId: Int) = updateForm { it.copy(groupId = groupId) }
+
+    fun onRoleChange(role: AccessRole) = updateForm { it.copy(role = role) }
 
     fun onConfirmAddMember() {
         val form = _uiState.value.addMemberForm ?: return
-        if (!form.canAdd) return
+        val groupId = form.groupId
+        if (!form.canAdd || groupId == null) return
         updateForm { it.copy(isSaving = true) }
         viewModelScope.launch {
-            memberRepository.createMember(form.name.trim(), form.type)
+            memberRepository.createMember(form.name.trim(), form.type, groupId, form.role)
                 .onSuccess {
                     _uiState.update { it.copy(addMemberForm = null) }
                     loadMembers()

@@ -37,6 +37,56 @@ public static class SeedData
         {
             await SeedDemoDataAsync(provider, owner);
         }
+
+        await SeedUsersAsync(provider, configuration.GetSection("SeedUsers"));
+    }
+
+    /// <summary>
+    /// Makes sure every account in the "SeedUsers" configuration section can log in and sees its team: a missing
+    /// account is created with its password, and an account without any group is added to its configured groups
+    /// (by name) with its role, capped at Manager. Accounts that already belong to a group are left as they are.
+    /// </summary>
+    private static async Task SeedUsersAsync(IServiceProvider provider, IConfigurationSection section)
+    {
+        var members = provider.GetRequiredService<IMemberRepository>();
+        var allGroups = await provider.GetRequiredService<IGroupRepository>().GetAllAsync();
+
+        foreach (var entry in section.GetChildren())
+        {
+            var username = entry["Username"];
+            if (string.IsNullOrWhiteSpace(username) || !Enum.TryParse<AccessRole>(entry["Role"], out var role))
+            {
+                continue;
+            }
+
+            var member = await members.GetByUsernameAsync(Member.NormalizeUsername(username));
+            if (member is null)
+            {
+                var email = entry["Email"];
+                var password = entry["Password"];
+                if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+                {
+                    continue;
+                }
+
+                member = await provider.GetRequiredService<IMemberService>()
+                    .RegisterAsync(entry["Name"] ?? username, username, email, password);
+            }
+            else if (member.Memberships.Count > 0)
+            {
+                continue;
+            }
+
+            member.SetAccessRole(role);
+            var groupRole = role > AccessRole.Manager ? AccessRole.Manager : role;
+            var groupNames = entry.GetSection("Groups").GetChildren().Select(group => group.Value).ToList();
+            foreach (var group in allGroups.Where(group => groupNames.Contains(group.Name)))
+            {
+                member.SetGroupRole(group, groupRole);
+            }
+
+            await members.UpdateAsync(member);
+        }
     }
 
     /// <summary>

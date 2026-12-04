@@ -2,11 +2,12 @@ package com.example.efficiency.ui.tasks
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.efficiency.data.remote.AccessRole
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
 import com.example.efficiency.data.repository.AuthRepository
 import com.example.efficiency.data.repository.TaskRepository
-import com.example.efficiency.data.session.Permissions
+import com.example.efficiency.data.session.canCreateTasks
 import com.example.efficiency.data.session.SessionManager
 import com.example.efficiency.ui.common.LoadState
 import kotlinx.coroutines.Job
@@ -25,7 +26,7 @@ data class TasksUiState(
     val isRefreshing: Boolean = false,
     val canCreateTask: Boolean = false,
     val memberName: String = "",
-    val memberRoles: String = "",
+    val memberRole: AccessRole? = null,
 )
 
 class TasksViewModel(
@@ -35,11 +36,11 @@ class TasksViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
-        sessionManager.session.value.let { session ->
+        sessionManager.currentMember.let { member ->
             TasksUiState(
-                canCreateTask = session?.can(Permissions.TASKS_WRITE) == true,
-                memberName = session?.member?.name.orEmpty(),
-                memberRoles = session?.member?.roles.orEmpty().joinToString(", "),
+                canCreateTask = member?.canCreateTasks == true,
+                memberName = member?.name.orEmpty(),
+                memberRole = member?.accessRole,
             )
         },
     )

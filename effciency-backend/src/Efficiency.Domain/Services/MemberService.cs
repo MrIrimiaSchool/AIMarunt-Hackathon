@@ -23,7 +23,7 @@ public sealed class MemberService(
             return await members.GetAllAsync(cancellationToken);
         }
 
-        var visible = await members.GetInGroupsAsync(actor.GroupIds, cancellationToken);
+        var visible = (await members.GetInGroupsAsync(actor.GroupIds, cancellationToken)).Where(actor.CanSee).ToList();
         return visible.Any(member => member.Id == actor.Id) ? visible : [actor, .. visible];
     }
 
@@ -33,7 +33,7 @@ public sealed class MemberService(
         var member = await members.GetRequiredAsync(id, cancellationToken);
         return actor.CanSee(member)
             ? member
-            : throw new ForbiddenException("You can only see the members of your own groups.");
+            : throw new ForbiddenException("You can only see members of your groups with your role or a lower one.");
     }
 
     public async Task<Member> CreateAsync(
@@ -55,6 +55,47 @@ public sealed class MemberService(
     public async Task<Member> RegisterAsync(
         string name, string username, string email, string password, CancellationToken cancellationToken = default)
     {
+        var member = await NewUserAsync(name, username, email, password, cancellationToken);
+        await members.AddAsync(member, cancellationToken);
+        return member;
+    }
+
+    public async Task<Member> CreateUserAsync(
+        int actorId, string name, string username, string email, string password, AccessRole role, int? groupId,
+        CancellationToken cancellationToken = default)
+    {
+        var actor = await members.GetActorAsync(actorId, cancellationToken);
+        if (!actor.IsOwner)
+        {
+            throw new ForbiddenException("Only the Owner can create users.");
+        }
+
+        Group? group = null;
+        if (role != AccessRole.Owner)
+        {
+            if (groupId is null)
+            {
+                throw new DomainException("Choose a group: every member must be part of one.");
+            }
+
+            group = await groups.GetByIdAsync(groupId.Value, cancellationToken)
+                ?? throw new NotFoundException("Group", groupId.Value);
+        }
+
+        var member = await NewUserAsync(name, username, email, password, cancellationToken);
+        member.SetAccessRole(role);
+        if (group is not null)
+        {
+            member.SetGroupRole(group, role > RoleRules.MaxGroupRole ? RoleRules.MaxGroupRole : role);
+        }
+
+        await members.AddAsync(member, cancellationToken);
+        return member;
+    }
+
+    private async Task<Member> NewUserAsync(
+        string name, string username, string email, string password, CancellationToken cancellationToken)
+    {
         var normalizedUsername = Member.NormalizeUsername(username);
         var normalizedEmail = Member.NormalizeEmail(email);
         ValidatePassword(password);
@@ -64,9 +105,7 @@ public sealed class MemberService(
             throw new ConflictException("A member with this username or email already exists.");
         }
 
-        var member = Member.Register(name, normalizedUsername, normalizedEmail, passwordHasher.Hash(password));
-        await members.AddAsync(member, cancellationToken);
-        return member;
+        return Member.Register(name, normalizedUsername, normalizedEmail, passwordHasher.Hash(password));
     }
 
     public async Task<Member?> LoginAsync(Login login, CancellationToken cancellationToken = default)

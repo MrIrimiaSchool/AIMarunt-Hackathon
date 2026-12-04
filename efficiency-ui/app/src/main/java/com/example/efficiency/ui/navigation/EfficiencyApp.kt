@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Workspaces
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -31,9 +33,14 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.compose.rememberNavController
 import com.example.efficiency.R
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.data.session.isOwner
 import com.example.efficiency.ui.auth.LoginRoute
-import com.example.efficiency.ui.auth.RegisterRoute
 import com.example.efficiency.ui.createtask.CreateTaskRoute
+import com.example.efficiency.ui.owner.CreateUserRoute
+import com.example.efficiency.ui.owner.DashboardRoute
+import com.example.efficiency.ui.owner.GroupDetailsRoute
+import com.example.efficiency.ui.owner.GroupsRoute
+import com.example.efficiency.ui.owner.UserDetailsRoute
 import com.example.efficiency.ui.taskdetails.TaskDetailsRoute
 import com.example.efficiency.ui.tasks.TasksRoute
 import com.example.efficiency.ui.team.TeamRoute
@@ -44,8 +51,16 @@ private data class TopLevelTab(
     val icon: ImageVector,
 )
 
-private val topLevelTabs = listOf(
-    TopLevelTab(TasksDestination, R.string.nav_tasks, Icons.AutoMirrored.Filled.Assignment),
+private val tasksTab = TopLevelTab(TasksDestination, R.string.nav_tasks, Icons.AutoMirrored.Filled.Assignment)
+
+private val ownerTabs = listOf(
+    TopLevelTab(DashboardDestination, R.string.nav_dashboard, Icons.Filled.Dashboard),
+    TopLevelTab(GroupsDestination, R.string.nav_groups, Icons.Filled.Workspaces),
+    tasksTab,
+)
+
+private val memberTabs = listOf(
+    tasksTab,
     TopLevelTab(TeamDestination, R.string.nav_team, Icons.Filled.Groups),
 )
 
@@ -53,17 +68,18 @@ private val topLevelTabs = listOf(
 fun EfficiencyApp(sessionManager: SessionManager) {
     val session by sessionManager.session.collectAsStateWithLifecycle()
     val isLoggedIn = session != null
+    val tabs = if (session?.member?.isOwner == true) ownerTabs else memberTabs
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
-    val showBottomBar = currentDestination != null &&
-        topLevelTabs.any { tab -> currentDestination.hasRoute(tab.destination::class) }
+    val showBottomBar = isLoggedIn && currentDestination != null &&
+        tabs.any { tab -> currentDestination.hasRoute(tab.destination::class) }
 
     LaunchedEffect(isLoggedIn, backStackEntry != null) {
         val destination = navController.currentDestination ?: return@LaunchedEffect
         val targetGraph: Any = if (isLoggedIn) MainGraph else AuthGraph
         if (destination.hierarchy.none { it.hasRoute(targetGraph::class) }) {
-            navController.navigate(targetGraph) {
+            navController.navigate(if (isLoggedIn) tabs.first().destination else AuthGraph) {
                 popUpTo(navController.graph.id) { inclusive = true }
             }
         }
@@ -71,7 +87,7 @@ fun EfficiencyApp(sessionManager: SessionManager) {
 
     Scaffold(
         bottomBar = {
-            if (showBottomBar) AppBottomBar(navController, currentDestination)
+            if (showBottomBar) AppBottomBar(navController, tabs, currentDestination)
         },
         contentWindowInsets = WindowInsets(0),
     ) { innerPadding ->
@@ -80,25 +96,25 @@ fun EfficiencyApp(sessionManager: SessionManager) {
             startDestination = AuthGraph,
             modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding),
         ) {
-            authGraph(navController)
+            navigation<AuthGraph>(startDestination = LoginDestination) {
+                composable<LoginDestination> { LoginRoute() }
+            }
             mainGraph(navController)
-        }
-    }
-}
-
-private fun NavGraphBuilder.authGraph(navController: NavHostController) {
-    navigation<AuthGraph>(startDestination = LoginDestination) {
-        composable<LoginDestination> {
-            LoginRoute(onCreateAccount = { navController.navigate(RegisterDestination) })
-        }
-        composable<RegisterDestination> {
-            RegisterRoute(onBack = { navController.navigateUp() })
         }
     }
 }
 
 private fun NavGraphBuilder.mainGraph(navController: NavHostController) {
     navigation<MainGraph>(startDestination = TasksDestination) {
+        composable<DashboardDestination> {
+            DashboardRoute(
+                onCreateUser = { navController.navigate(CreateUserDestination) },
+                onOpenUser = { memberId -> navController.navigate(UserDetailsDestination(memberId)) },
+            )
+        }
+        composable<GroupsDestination> {
+            GroupsRoute(onOpenGroup = { groupId -> navController.navigate(GroupDetailsDestination(groupId)) })
+        }
         composable<TasksDestination> {
             TasksRoute(
                 onCreateTask = { navController.navigate(CreateTaskDestination) },
@@ -114,19 +130,36 @@ private fun NavGraphBuilder.mainGraph(navController: NavHostController) {
         composable<TaskDetailsDestination> {
             TaskDetailsRoute(onBack = { navController.navigateUp() })
         }
+        composable<CreateUserDestination> {
+            CreateUserRoute(onBack = { navController.navigateUp() })
+        }
+        composable<UserDetailsDestination> {
+            UserDetailsRoute(onBack = { navController.navigateUp() })
+        }
+        composable<GroupDetailsDestination> {
+            GroupDetailsRoute(
+                onBack = { navController.navigateUp() },
+                onOpenUser = { memberId -> navController.navigate(UserDetailsDestination(memberId)) },
+            )
+        }
     }
 }
 
 @Composable
-private fun AppBottomBar(navController: NavHostController, currentDestination: NavDestination?) {
+private fun AppBottomBar(
+    navController: NavHostController,
+    tabs: List<TopLevelTab>,
+    currentDestination: NavDestination?,
+) {
+    val firstTab = tabs.first().destination
     NavigationBar {
-        topLevelTabs.forEach { tab ->
+        tabs.forEach { tab ->
             val selected = currentDestination?.hierarchy?.any { it.hasRoute(tab.destination::class) } == true
             NavigationBarItem(
                 selected = selected,
                 onClick = {
                     navController.navigate(tab.destination) {
-                        popUpTo<TasksDestination> { saveState = true }
+                        popUpTo(firstTab) { saveState = true }
                         launchSingleTop = true
                         restoreState = true
                     }
