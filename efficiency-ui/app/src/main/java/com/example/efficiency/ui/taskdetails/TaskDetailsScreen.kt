@@ -43,6 +43,7 @@ import com.example.efficiency.R
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
+import com.example.efficiency.data.session.groupRole
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.AssigneeLabel
 import com.example.efficiency.ui.common.ErrorContent
@@ -55,6 +56,7 @@ import com.example.efficiency.ui.common.PriorityBadge
 import com.example.efficiency.ui.common.StatusChip
 import com.example.efficiency.ui.common.formatCreatedAt
 import com.example.efficiency.ui.common.groupedMembers
+import com.example.efficiency.ui.common.labelRes
 import com.example.efficiency.ui.theme.EfficiencyTheme
 
 @Composable
@@ -81,7 +83,8 @@ fun TaskDetailsRoute(
     if (state.isAssigneeSheetVisible) {
         val currentAssigneeId = (state.task as? LoadState.Success)?.data?.assignee?.id
         AssigneeSheet(
-            members = state.members,
+            members = state.candidates,
+            groupId = (state.task as? LoadState.Success)?.data?.group?.id,
             currentAssigneeId = currentAssigneeId,
             onMemberSelected = viewModel::onMemberSelected,
             onRetry = viewModel::onRetryMembers,
@@ -120,7 +123,7 @@ fun TaskDetailsScreen(
                 is LoadState.Success -> TaskDetailsContent(
                     task = task.data,
                     isUpdating = state.isUpdating,
-                    canAssign = state.canAssign,
+                    canDelegate = state.canDelegate,
                     canChangeStatus = state.canChangeStatus,
                     onAssignClick = onAssignClick,
                     onAdvanceStatus = onAdvanceStatus,
@@ -134,7 +137,7 @@ fun TaskDetailsScreen(
 private fun TaskDetailsContent(
     task: TaskDto,
     isUpdating: Boolean,
-    canAssign: Boolean,
+    canDelegate: Boolean,
     canChangeStatus: Boolean,
     onAssignClick: () -> Unit,
     onAdvanceStatus: () -> Unit,
@@ -158,10 +161,17 @@ private fun TaskDetailsContent(
                     Text(task.description, style = MaterialTheme.typography.bodyLarge)
                 }
             }
+            DetailSection(title = stringResource(R.string.section_group)) {
+                Text(task.group.name, style = MaterialTheme.typography.bodyLarge)
+            }
+            DetailSection(title = stringResource(R.string.section_created_by)) {
+                AssigneeLabel(task.createdBy)
+            }
             DetailSection(title = stringResource(R.string.section_created_at)) {
                 Text(formatCreatedAt(task.createdAt), style = MaterialTheme.typography.bodyLarge)
             }
-            AssigneeSection(task = task, isUpdating = isUpdating, canAssign = canAssign, onAssignClick = onAssignClick)
+            AssigneeSection(task = task, isUpdating = isUpdating, canDelegate = canDelegate, onAssignClick = onAssignClick)
+            DelegationsSection(task)
             StatusAction(
                 task = task,
                 isUpdating = isUpdating,
@@ -188,7 +198,7 @@ private fun DetailSection(title: String, content: @Composable () -> Unit) {
 private fun AssigneeSection(
     task: TaskDto,
     isUpdating: Boolean,
-    canAssign: Boolean,
+    canDelegate: Boolean,
     onAssignClick: () -> Unit,
 ) {
     DetailSection(title = stringResource(R.string.section_assignee)) {
@@ -197,13 +207,29 @@ private fun AssigneeSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             AssigneeLabel(task.assignee, Modifier.weight(1f))
-            if (canAssign && task.status != TaskStatus.Done) {
+            if (canDelegate && task.status != TaskStatus.Done) {
                 OutlinedButton(onClick = onAssignClick, enabled = !isUpdating) {
-                    val label = if (task.assignee == null) R.string.assign else R.string.change_assignee
-                    Text(stringResource(label))
+                    Text(stringResource(if (task.assignee == null) R.string.assign else R.string.delegate))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DelegationsSection(task: TaskDto) {
+    DetailSection(title = stringResource(R.string.section_delegations)) {
+        task.delegations.forEach { delegation ->
+            Text(
+                text = stringResource(R.string.delegation_step, delegation.step, delegation.from.name, delegation.to.name),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        Text(
+            text = stringResource(R.string.delegations_remaining, task.remainingDelegations),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -253,6 +279,7 @@ private fun StatusAction(
 @Composable
 private fun AssigneeSheet(
     members: LoadState<List<MemberDto>>,
+    groupId: Int?,
     currentAssigneeId: Int?,
     onMemberSelected: (MemberDto) -> Unit,
     onRetry: () -> Unit,
@@ -269,13 +296,16 @@ private fun AssigneeSheet(
                 LoadState.Loading -> LoadingContent(Modifier.heightIn(max = 200.dp))
                 is LoadState.Error -> ErrorContent(members.message, onRetry, Modifier.heightIn(max = 240.dp))
                 is LoadState.Success -> if (members.data.isEmpty()) {
-                    MessageContent(stringResource(R.string.team_empty), Modifier.heightIn(max = 200.dp))
+                    MessageContent(stringResource(R.string.delegate_none), Modifier.heightIn(max = 200.dp))
                 } else {
                     LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
                         groupedMembers(members.data) { member ->
                             MemberListItem(
                                 member = member,
                                 isSelected = member.id == currentAssigneeId,
+                                supportingText = groupId
+                                    ?.let { id -> member.groupRole(id) }
+                                    ?.let { stringResource(it.labelRes()) },
                                 modifier = Modifier.clickable { onMemberSelected(member) },
                             )
                         }
@@ -293,7 +323,7 @@ private fun TaskDetailsScreenPreview() {
         TaskDetailsScreen(
             state = TaskDetailsUiState(
                 task = LoadState.Success(PreviewData.tasks.first()),
-                canAssign = true,
+                canDelegate = true,
                 canChangeStatus = true,
             ),
             snackbarHostState = remember { SnackbarHostState() },

@@ -7,10 +7,12 @@ import androidx.navigation.toRoute
 import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.TaskDto
 import com.example.efficiency.data.remote.TaskStatus
-import com.example.efficiency.data.repository.MemberRepository
+import com.example.efficiency.data.repository.GroupRepository
 import com.example.efficiency.data.repository.TaskRepository
-import com.example.efficiency.data.session.Permissions
 import com.example.efficiency.data.session.SessionManager
+import com.example.efficiency.data.session.canChangeStatus
+import com.example.efficiency.data.session.canDelegate
+import com.example.efficiency.data.session.canReceiveFrom
 import com.example.efficiency.ui.common.LoadState
 import com.example.efficiency.ui.navigation.TaskDetailsDestination
 import kotlinx.coroutines.channels.Channel
@@ -26,26 +28,21 @@ data class TaskDetailsUiState(
     val task: LoadState<TaskDto> = LoadState.Loading,
     val isUpdating: Boolean = false,
     val isAssigneeSheetVisible: Boolean = false,
-    val members: LoadState<List<MemberDto>> = LoadState.Loading,
-    val canAssign: Boolean = false,
+    val candidates: LoadState<List<MemberDto>> = LoadState.Loading,
+    val canDelegate: Boolean = false,
     val canChangeStatus: Boolean = false,
 )
 
 class TaskDetailsViewModel(
     savedStateHandle: SavedStateHandle,
     private val taskRepository: TaskRepository,
-    private val memberRepository: MemberRepository,
-    sessionManager: SessionManager,
+    private val groupRepository: GroupRepository,
+    private val sessionManager: SessionManager,
 ) : ViewModel() {
 
     private val taskId = savedStateHandle.toRoute<TaskDetailsDestination>().taskId
 
-    private val _uiState = MutableStateFlow(
-        TaskDetailsUiState(
-            canAssign = sessionManager.can(Permissions.TASKS_ASSIGN),
-            canChangeStatus = sessionManager.can(Permissions.TASKS_STATUS),
-        ),
-    )
+    private val _uiState = MutableStateFlow(TaskDetailsUiState())
     val uiState: StateFlow<TaskDetailsUiState> = _uiState.asStateFlow()
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -61,12 +58,12 @@ class TaskDetailsViewModel(
     }
 
     fun onAssignClick() {
-        if (!_uiState.value.canAssign) return
+        if (!_uiState.value.canDelegate) return
         _uiState.update { it.copy(isAssigneeSheetVisible = true) }
-        if (_uiState.value.members !is LoadState.Success) loadMembers()
+        loadCandidates()
     }
 
-    fun onRetryMembers() = loadMembers()
+    fun onRetryMembers() = loadCandidates()
 
     fun onAssigneeSheetDismissed() {
         _uiState.update { it.copy(isAssigneeSheetVisible = false) }
@@ -76,7 +73,7 @@ class TaskDetailsViewModel(
         _uiState.update { it.copy(isAssigneeSheetVisible = false) }
         val task = currentTask() ?: return
         if (task.assignee?.id == member.id) return
-        runUpdate { taskRepository.assignTask(taskId, member.id) }
+        runUpdate { taskRepository.delegateTask(taskId, member.id) }
     }
 
     fun onAdvanceStatus() {
@@ -90,34 +87,46 @@ class TaskDetailsViewModel(
     private fun currentTask(): TaskDto? =
         (_uiState.value.task as? LoadState.Success)?.data?.takeIf { !_uiState.value.isUpdating }
 
+    private fun showTask(task: TaskDto) {
+        val member = sessionManager.currentMember
+        _uiState.update {
+            it.copy(
+                task = LoadState.Success(task),
+                canDelegate = member?.canDelegate(task) == true,
+                canChangeStatus = member?.canChangeStatus(task) == true,
+            )
+        }
+    }
+
     private fun runUpdate(action: suspend () -> Result<TaskDto>) {
         _uiState.update { it.copy(isUpdating = true) }
         viewModelScope.launch {
             action()
-                .onSuccess { task ->
-                    _uiState.update { it.copy(task = LoadState.Success(task), isUpdating = false) }
-                }
-                .onFailure { error ->
-                    _uiState.update { it.copy(isUpdating = false) }
-                    _messages.send(error.message.orEmpty())
-                }
+                .onSuccess(::showTask)
+                .onFailure { error -> _messages.send(error.message.orEmpty()) }
+            _uiState.update { it.copy(isUpdating = false) }
         }
     }
 
     private fun loadTask() {
         viewModelScope.launch {
             taskRepository.getTask(taskId)
-                .onSuccess { task -> _uiState.update { it.copy(task = LoadState.Success(task)) } }
+                .onSuccess(::showTask)
                 .onFailure { error -> _uiState.update { it.copy(task = LoadState.Error(error.message.orEmpty())) } }
         }
     }
 
-    private fun loadMembers() {
-        _uiState.update { it.copy(members = LoadState.Loading) }
+    private fun loadCandidates() {
+        val task = (_uiState.value.task as? LoadState.Success)?.data ?: return
+        val me = sessionManager.currentMember ?: return
+        _uiState.update { it.copy(candidates = LoadState.Loading) }
         viewModelScope.launch {
-            memberRepository.getMembers()
-                .onSuccess { members -> _uiState.update { it.copy(members = LoadState.Success(members)) } }
-                .onFailure { error -> _uiState.update { it.copy(members = LoadState.Error(error.message.orEmpty())) } }
+            groupRepository.getGroupMembers(task.group.id)
+                .onSuccess { members ->
+                    val candidates = members.filter { it.canReceiveFrom(me, task.group.id) }
+                    _uiState.update { it.copy(candidates = LoadState.Success(candidates)) }
+                }
+                .onFailure { error -> _uiState.update { it.copy(candidates = LoadState.Error(error.message.orEmpty())) } }
         }
     }
 }

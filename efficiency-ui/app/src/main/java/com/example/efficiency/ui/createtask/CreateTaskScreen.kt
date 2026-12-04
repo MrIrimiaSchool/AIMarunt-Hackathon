@@ -2,6 +2,7 @@ package com.example.efficiency.ui.createtask
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,11 +25,13 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,11 +39,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.efficiency.R
+import com.example.efficiency.data.remote.MemberDto
 import com.example.efficiency.data.remote.TaskPriority
 import com.example.efficiency.ui.AppViewModelProvider
 import com.example.efficiency.ui.common.ButtonProgress
 import com.example.efficiency.ui.common.CharacterCounter
+import com.example.efficiency.ui.common.ChoiceChipsRow
+import com.example.efficiency.ui.common.FieldLabel
+import com.example.efficiency.ui.common.GroupChips
+import com.example.efficiency.ui.common.HintText
 import com.example.efficiency.ui.common.InputLimits
+import com.example.efficiency.ui.common.LoadState
+import com.example.efficiency.ui.common.PreviewData
 import com.example.efficiency.ui.common.labelRes
 import com.example.efficiency.ui.theme.EfficiencyTheme
 
@@ -67,6 +77,10 @@ fun CreateTaskRoute(
         onTitleChange = viewModel::onTitleChange,
         onDescriptionChange = viewModel::onDescriptionChange,
         onPriorityChange = viewModel::onPriorityChange,
+        onGroupChange = viewModel::onGroupChange,
+        onRetryGroups = viewModel::onRetryGroups,
+        onAssigneeChange = viewModel::onAssigneeChange,
+        onRetryAssignees = viewModel::onRetryAssignees,
         onSave = viewModel::onSave,
         onBack = onBack,
     )
@@ -80,6 +94,10 @@ fun CreateTaskScreen(
     onTitleChange: (String) -> Unit,
     onDescriptionChange: (String) -> Unit,
     onPriorityChange: (TaskPriority) -> Unit,
+    onGroupChange: (Int) -> Unit,
+    onRetryGroups: () -> Unit,
+    onAssigneeChange: (Int?) -> Unit,
+    onRetryAssignees: () -> Unit,
     onSave: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -124,6 +142,10 @@ fun CreateTaskScreen(
                 enabled = !state.isSaving,
                 modifier = Modifier.fillMaxWidth(),
             )
+            GroupSelector(state = state, onGroupChange = onGroupChange, onRetry = onRetryGroups)
+            if (state.groupId != null) {
+                AssigneeSelector(state = state, onAssigneeChange = onAssigneeChange, onRetry = onRetryAssignees)
+            }
             PrioritySelector(selected = state.priority, onSelected = onPriorityChange)
             Button(
                 onClick = onSave,
@@ -137,10 +159,63 @@ fun CreateTaskScreen(
 }
 
 @Composable
+private fun GroupSelector(state: CreateTaskUiState, onGroupChange: (Int) -> Unit, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(stringResource(R.string.field_group))
+        when (val groups = state.groups) {
+            LoadState.Loading -> ButtonProgress()
+            is LoadState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(groups.message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+            is LoadState.Success -> if (groups.data.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_groups_to_create),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            } else {
+                GroupChips(
+                    groups = groups.data,
+                    selectedId = state.groupId,
+                    onSelected = onGroupChange,
+                    enabled = !state.isSaving,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AssigneeSelector(state: CreateTaskUiState, onAssigneeChange: (Int?) -> Unit, onRetry: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(stringResource(R.string.field_assignee))
+        when (val assignees = state.assignees) {
+            LoadState.Loading -> ButtonProgress()
+            is LoadState.Error -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(assignees.message, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+            }
+            is LoadState.Success -> {
+                val unassigned = stringResource(R.string.unassigned)
+                ChoiceChipsRow(
+                    options = listOf<MemberDto?>(null) + assignees.data,
+                    selected = assignees.data.firstOrNull { it.id == state.assigneeId },
+                    onSelected = { member -> onAssigneeChange(member?.id) },
+                    label = { member -> member?.name ?: unassigned },
+                    enabled = !state.isSaving,
+                )
+                if (assignees.data.isEmpty()) HintText(stringResource(R.string.delegate_none))
+            }
+        }
+    }
+}
+
+@Composable
 private fun PrioritySelector(selected: TaskPriority, onSelected: (TaskPriority) -> Unit) {
     val priorities = TaskPriority.entries
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.field_priority), style = MaterialTheme.typography.labelLarge)
+        FieldLabel(stringResource(R.string.field_priority))
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             priorities.forEachIndexed { index, priority ->
                 SegmentedButton(
@@ -159,11 +234,19 @@ private fun PrioritySelector(selected: TaskPriority, onSelected: (TaskPriority) 
 private fun CreateTaskScreenPreview() {
     EfficiencyTheme {
         CreateTaskScreen(
-            state = CreateTaskUiState(title = "Pregătește raportul lunar"),
+            state = CreateTaskUiState(
+                title = "Raport lunar de vânzări",
+                groups = LoadState.Success(PreviewData.groups),
+                groupId = PreviewData.sales.id,
+            ),
             snackbarHostState = remember { SnackbarHostState() },
             onTitleChange = {},
             onDescriptionChange = {},
             onPriorityChange = {},
+            onGroupChange = {},
+            onRetryGroups = {},
+            onAssigneeChange = {},
+            onRetryAssignees = {},
             onSave = {},
             onBack = {},
         )

@@ -5,6 +5,7 @@ import com.example.efficiency.data.remote.AuthInterceptor
 import com.example.efficiency.data.remote.EfficiencyApi
 import com.example.efficiency.data.remote.ErrorMessageMapper
 import com.example.efficiency.data.repository.AuthRepository
+import com.example.efficiency.data.repository.GroupRepository
 import com.example.efficiency.data.repository.MemberRepository
 import com.example.efficiency.data.repository.NotificationRepository
 import com.example.efficiency.data.repository.TaskRepository
@@ -47,6 +48,7 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(api, errorMessageMapper, sessionManager)
     val taskRepository = TaskRepository(api, errorMessageMapper)
     val memberRepository = MemberRepository(api, errorMessageMapper)
+    val groupRepository = GroupRepository(api, errorMessageMapper)
 
     /** Lives as long as the app process, so polling keeps running while the app is in the background. */
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

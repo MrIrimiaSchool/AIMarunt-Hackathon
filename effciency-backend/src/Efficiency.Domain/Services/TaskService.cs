@@ -26,7 +26,8 @@ public sealed class TaskService(
             groupIds = groupIds is null || groupIds.Contains(groupId.Value) ? [groupId.Value] : [];
         }
 
-        return await tasks.FindAsync(status, assigneeId, groupIds, cancellationToken);
+        var found = await tasks.FindAsync(status, assigneeId, groupIds, cancellationToken);
+        return found.Where(task => task.IsVisibleTo(actor)).ToList();
     }
 
     public async Task<TaskItem> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default)
@@ -114,9 +115,9 @@ public sealed class TaskService(
     private async Task<TaskItem> GetVisibleAsync(Member actor, int id, CancellationToken cancellationToken)
     {
         var task = await tasks.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Task", id);
-        return actor.IsOwner || actor.BelongsTo(task.Group.Id)
+        return task.IsVisibleTo(actor)
             ? task
-            : throw new ForbiddenException("You can only see the tasks of your own groups.");
+            : throw new ForbiddenException("You can only see tasks held by your role or a lower one in your groups.");
     }
 
     private async Task<Member> GetAssigneeAsync(int memberId, CancellationToken cancellationToken) =>

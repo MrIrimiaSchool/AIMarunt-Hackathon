@@ -12,7 +12,10 @@ data object MainGraph
 data object LoginDestination
 
 @Serializable
-data object RegisterDestination
+data object DashboardDestination
+
+@Serializable
+data object GroupsDestination
 
 @Serializable
 data object TasksDestination
@@ -27,4 +30,13 @@ data object NotificationsDestination
 data object CreateTaskDestination
 
 @Serializable
+data object CreateUserDestination
+
+@Serializable
 data class TaskDetailsDestination(val taskId: Int)
+
+@Serializable
+data class UserDetailsDestination(val memberId: Int)
+
+@Serializable
+data class GroupDetailsDestination(val groupId: Int)
