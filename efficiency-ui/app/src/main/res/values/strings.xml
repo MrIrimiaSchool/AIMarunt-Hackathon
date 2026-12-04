@@ -1,3 +1,64 @@
 <resources>
-    <string name="app_name">efficiency</string>
+    <string name="app_name">Efficiency</string>
+
+    <string name="nav_tasks">Task-uri</string>
+    <string name="nav_team">Echipa</string>
+
+    <string name="tasks_title">Task-uri</string>
+    <string name="filter_all">Toate</string>
+    <string name="filter_todo">De făcut</string>
+    <string name="filter_in_progress">În lucru</string>
+    <string name="filter_done">Finalizate</string>
+    <string name="tasks_empty">Niciun task aici încă.</string>
+    <string name="unassigned">Neatribuit</string>
+    <string name="retry">Reîncearcă</string>
+
+    <string name="cd_add_task">Adaugă task</string>
+    <string name="cd_add_member">Adaugă membru</string>
+    <string name="cd_back">Înapoi</string>
+    <string name="cd_current_assignee">Atribuit curent</string>
+
+    <string name="create_task_title">Creează task</string>
+    <string name="field_title">Titlu</string>
+    <string name="field_description">Descriere (opțional)</string>
+    <string name="field_priority">Prioritate</string>
+    <string name="char_counter">%1$d / %2$d</string>
+    <string name="save">Salvează</string>
+
+    <string name="task_details_title">Detalii task</string>
+    <string name="section_description">Descriere</string>
+    <string name="section_created_at">Creat la</string>
+    <string name="section_assignee">Atribuit</string>
+    <string name="assign">Atribuie</string>
+    <string name="change_assignee">Schimbă</string>
+    <string name="start_work">Începe lucrul</string>
+    <string name="assign_before_start">Atribuie task-ul înainte să îl începi</string>
+    <string name="mark_done">Marchează finalizat</string>
+    <string name="task_done">Task finalizat ✓</string>
+    <string name="choose_assignee">Alege cui atribui task-ul</string>
+
+    <string name="group_humans">Oameni</string>
+    <string name="group_agents">Agenți AI</string>
+
+    <string name="team_title">Echipa</string>
+    <string name="team_empty">Niciun membru în echipă încă.</string>
+    <string name="add_member_title">Membru nou</string>
+    <string name="field_name">Nume</string>
+    <string name="field_member_type">Tip</string>
+    <string name="add">Adaugă</string>
+    <string name="cancel">Anulează</string>
+
+    <string name="status_todo">De făcut</string>
+    <string name="status_in_progress">În lucru</string>
+    <string name="status_done">Finalizat</string>
+
+    <string name="priority_low">Scăzută</string>
+    <string name="priority_medium">Medie</string>
+    <string name="priority_high">Ridicată</string>
+
+    <string name="member_human">Om</string>
+    <string name="member_agent">Agent AI</string>
+
+    <string name="error_generic">A apărut o eroare. Încearcă din nou.</string>
+    <string name="error_server_unreachable">Serverul nu poate fi contactat. Verifică dacă backendul rulează.</string>
 </resources>
