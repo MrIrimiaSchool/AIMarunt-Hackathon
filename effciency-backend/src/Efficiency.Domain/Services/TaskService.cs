@@ -1,3 +1,4 @@
+using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Exceptions;
@@ -5,41 +6,41 @@ using Efficiency.Domain.Repositories;
 
 namespace Efficiency.Domain.Services;
 
-public sealed class TaskService(IRepository<TaskItem> tasks, IRepository<Member> members, TimeProvider clock)
+public sealed class TaskService(ITaskRepository tasks, IMemberRepository members, TimeProvider clock) : ITaskService
 {
-    public IReadOnlyList<TaskItem> GetAll(TaskItemStatus? status, int? assigneeId) =>
-        tasks.GetAll()
-            .Where(task => status is null || task.Status == status)
-            .Where(task => assigneeId is null || task.Assignee?.Id == assigneeId)
-            .ToList();
+    public Task<IReadOnlyList<TaskItem>> GetAllAsync(
+        TaskItemStatus? status, int? assigneeId, CancellationToken cancellationToken = default) =>
+        tasks.FindAsync(status, assigneeId, cancellationToken);
 
-    public TaskItem GetById(int id) =>
-        tasks.GetById(id) ?? throw new NotFoundException("Task", id);
+    public async Task<TaskItem> GetByIdAsync(int id, CancellationToken cancellationToken = default) =>
+        await tasks.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Task", id);
 
-    public TaskItem Create(string title, string? description, TaskPriority priority)
+    public async Task<TaskItem> CreateAsync(
+        string title, string? description, TaskPriority priority, CancellationToken cancellationToken = default)
     {
-        var task = new TaskItem(tasks.NextId(), title, description, priority, clock.GetUtcNow());
-        tasks.Add(task);
+        var task = new TaskItem(title, description, priority, clock.GetUtcNow());
+        await tasks.AddAsync(task, cancellationToken);
         return task;
     }
 
-    public TaskItem Assign(int taskId, int memberId)
+    public async Task<TaskItem> AssignAsync(int taskId, int memberId, CancellationToken cancellationToken = default)
     {
-        var task = GetById(taskId);
-        var member = members.GetById(memberId)
+        var task = await GetByIdAsync(taskId, cancellationToken);
+        var member = await members.GetByIdAsync(memberId, cancellationToken)
             ?? throw new DomainException($"Member {memberId} does not exist.");
 
         task.AssignTo(member);
-        tasks.Update(task);
+        await tasks.UpdateAsync(task, cancellationToken);
         return task;
     }
 
-    public TaskItem ChangeStatus(int taskId, TaskItemStatus status)
+    public async Task<TaskItem> ChangeStatusAsync(
+        int taskId, TaskItemStatus status, CancellationToken cancellationToken = default)
     {
-        var task = GetById(taskId);
+        var task = await GetByIdAsync(taskId, cancellationToken);
 
         task.ChangeStatus(status);
-        tasks.Update(task);
+        await tasks.UpdateAsync(task, cancellationToken);
         return task;
     }
 }

@@ -1,35 +1,44 @@
 using Efficiency.Api.Contracts.Tasks;
+using Efficiency.Domain.Authorization;
+using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Enums;
-using Efficiency.Domain.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Efficiency.Api.Controllers;
 
 [ApiController]
 [Route("api/tasks")]
-public sealed class TasksController(TaskService taskService) : ControllerBase
+public sealed class TasksController(ITaskService taskService) : ControllerBase
 {
     [HttpGet]
-    public ActionResult<IEnumerable<TaskResponse>> GetAll(
-        [FromQuery] TaskItemStatus? status, [FromQuery] int? assigneeId) =>
-        Ok(taskService.GetAll(status, assigneeId).Select(TaskResponse.From));
+    [Authorize(Policy = Permissions.TasksRead)]
+    public async Task<ActionResult<IEnumerable<TaskResponse>>> GetAll(
+        [FromQuery] TaskItemStatus? status, [FromQuery] int? assigneeId, CancellationToken cancellationToken) =>
+        Ok((await taskService.GetAllAsync(status, assigneeId, cancellationToken)).Select(TaskResponse.From));
 
     [HttpGet("{id:int}")]
-    public ActionResult<TaskResponse> GetById(int id) =>
-        TaskResponse.From(taskService.GetById(id));
+    [Authorize(Policy = Permissions.TasksRead)]
+    public async Task<ActionResult<TaskResponse>> GetById(int id, CancellationToken cancellationToken) =>
+        TaskResponse.From(await taskService.GetByIdAsync(id, cancellationToken));
 
     [HttpPost]
-    public ActionResult<TaskResponse> Create(CreateTaskRequest request)
+    [Authorize(Policy = Permissions.TasksWrite)]
+    public async Task<ActionResult<TaskResponse>> Create(CreateTaskRequest request, CancellationToken cancellationToken)
     {
-        var task = taskService.Create(request.Title, request.Description, request.Priority);
+        var task = await taskService.CreateAsync(request.Title, request.Description, request.Priority, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = task.Id }, TaskResponse.From(task));
     }
 
     [HttpPut("{id:int}/assignee")]
-    public ActionResult<TaskResponse> Assign(int id, AssignTaskRequest request) =>
-        TaskResponse.From(taskService.Assign(id, request.MemberId));
+    [Authorize(Policy = Permissions.TasksAssign)]
+    public async Task<ActionResult<TaskResponse>> Assign(
+        int id, AssignTaskRequest request, CancellationToken cancellationToken) =>
+        TaskResponse.From(await taskService.AssignAsync(id, request.MemberId, cancellationToken));
 
     [HttpPut("{id:int}/status")]
-    public ActionResult<TaskResponse> ChangeStatus(int id, ChangeStatusRequest request) =>
-        TaskResponse.From(taskService.ChangeStatus(id, request.Status));
+    [Authorize(Policy = Permissions.TasksChangeStatus)]
+    public async Task<ActionResult<TaskResponse>> ChangeStatus(
+        int id, ChangeStatusRequest request, CancellationToken cancellationToken) =>
+        TaskResponse.From(await taskService.ChangeStatusAsync(id, request.Status, cancellationToken));
 }

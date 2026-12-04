@@ -8,22 +8,26 @@ public sealed class TaskItem : IEntity
     public const int MaxTitleLength = 200;
     public const int MaxDescriptionLength = 4000;
 
-    public TaskItem(int id, string title, string? description, TaskPriority priority, DateTimeOffset createdAt)
+    // Required by EF Core to materialize entities from the database.
+    private TaskItem()
     {
-        Id = id;
+    }
+
+    public TaskItem(string title, string? description, TaskPriority priority, DateTimeOffset createdAt)
+    {
         Title = Guard.RequiredText(title, nameof(Title), MaxTitleLength);
         Description = Guard.OptionalText(description, nameof(Description), MaxDescriptionLength);
         Priority = priority;
         CreatedAt = createdAt;
     }
 
-    public int Id { get; }
-    public string Title { get; }
-    public string Description { get; }
-    public TaskPriority Priority { get; }
+    public int Id { get; private set; }
+    public string Title { get; private set; } = string.Empty;
+    public string Description { get; private set; } = string.Empty;
+    public TaskPriority Priority { get; private set; }
     public TaskItemStatus Status { get; private set; } = TaskItemStatus.ToDo;
     public Member? Assignee { get; private set; }
-    public DateTimeOffset CreatedAt { get; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
     public void AssignTo(Member member)
     {
