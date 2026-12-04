@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
+using Efficiency.Api.Auth;
 using Efficiency.Api.Errors;
-using Efficiency.Domain.Services;
+using Efficiency.Core;
 using Efficiency.Infrastructure;
 using Efficiency.Infrastructure.Persistence;
 
@@ -14,10 +15,9 @@ builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 
-builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<MemberService>();
-builder.Services.AddScoped<TaskService>();
-builder.Services.AddInfrastructure();
+builder.Services.AddJwtAuth(builder.Configuration);
+builder.Services.AddCore();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
@@ -25,11 +25,15 @@ app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.MapOpenApi().AllowAnonymous();
 }
 
-SeedData.Apply(app.Services);
+// Code first: applies EF Core migrations, syncs system roles, bootstraps the Admin and seeds demo data.
+await SeedData.ApplyAsync(app.Services, app.Configuration);
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 
-app.Run();
+await app.RunAsync();

@@ -1,16 +1,31 @@
-using Efficiency.Domain.Entities;
+using Efficiency.Domain.Contracts;
 using Efficiency.Domain.Repositories;
 using Efficiency.Infrastructure.Persistence;
+using Efficiency.Infrastructure.Persistence.Repositories;
+using Efficiency.Infrastructure.Security;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Efficiency.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    public const string ConnectionStringName = "Efficiency";
+
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
-        services.AddSingleton<IRepository<Member>, InMemoryRepository<Member>>();
-        services.AddSingleton<IRepository<TaskItem>, InMemoryRepository<TaskItem>>();
+        var connectionString = configuration.GetConnectionString(ConnectionStringName)
+            ?? throw new InvalidOperationException($"Connection string '{ConnectionStringName}' is not configured.");
+
+        services.AddDbContext<EfficiencyDbContext>(options => options.UseNpgsql(connectionString));
+
+        services.AddScoped<IMemberRepository, MemberRepository>();
+        services.AddScoped<IRoleRepository, RoleRepository>();
+        services.AddScoped<ITaskRepository, TaskRepository>();
+
+        services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
+
         return services;
     }
 }

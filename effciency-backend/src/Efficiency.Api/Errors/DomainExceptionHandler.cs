@@ -12,6 +12,7 @@ public sealed class DomainExceptionHandler(IProblemDetailsService problemDetails
         var problem = exception switch
         {
             NotFoundException => new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "The resource was not found." },
+            ConflictException => new ProblemDetails { Status = StatusCodes.Status409Conflict, Title = "The resource already exists." },
             DomainException => new ProblemDetails { Status = StatusCodes.Status400BadRequest, Title = "The request breaks a business rule." },
             _ => null
         };
