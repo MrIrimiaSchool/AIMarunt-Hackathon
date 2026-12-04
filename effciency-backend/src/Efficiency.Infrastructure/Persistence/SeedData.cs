@@ -3,7 +3,9 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Logging;
 using Efficiency.Domain.Repositories;
+using Efficiency.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,13 +27,20 @@ public static class SeedData
 
         try
         {
-            var database = provider.GetRequiredService<EfficiencyDbContext>().Database;
-            var pending = (await database.GetPendingMigrationsAsync()).ToList();
-            await database.MigrateAsync();
+            var database = provider.GetRequiredService<EfficiencyDbContext>();
+            var pending = (await database.Database.GetPendingMigrationsAsync()).ToList();
+            await database.Database.MigrateAsync();
             if (pending.Count > 0)
             {
                 activityLog.Log(ActivityLogEntry.Server(
                     "DatabaseMigrated", $"Applied {pending.Count} migration(s): {string.Join(", ", pending)}."));
+            }
+
+            var encryptExistingTasks = pending.Any(migration => migration.EndsWith("_EncryptTaskText", StringComparison.Ordinal));
+
+            if (encryptExistingTasks)
+            {
+                await EncryptExistingTasksAsync(database, provider.GetRequiredService<AesGcmFieldEncryptor>());
             }
 
             var owner = await SeedOwnerAsync(provider, configuration.GetSection("SeedOwner"), logger, activityLog);
@@ -49,6 +58,88 @@ public static class SeedData
                 alert: true));
             throw;
         }
+
+        await SeedUsersAsync(provider, configuration.GetSection("SeedUsers"));
+    }
+
+    /// <summary>
+    /// Makes sure every account in the "SeedUsers" configuration section can log in and sees its team: a missing
+    /// account is created with its password, and an account without any group is added to its configured groups
+    /// (by name) with its role, capped at Manager. Accounts that already belong to a group are left as they are.
+    /// </summary>
+    private static async Task SeedUsersAsync(IServiceProvider provider, IConfigurationSection section)
+    {
+        var members = provider.GetRequiredService<IMemberRepository>();
+        var allGroups = await provider.GetRequiredService<IGroupRepository>().GetAllAsync();
+
+        foreach (var entry in section.GetChildren())
+        {
+            var username = entry["Username"];
+            if (string.IsNullOrWhiteSpace(username) || !Enum.TryParse<AccessRole>(entry["Role"], out var role))
+            {
+                continue;
+            }
+
+            var member = await members.GetByUsernameAsync(Member.NormalizeUsername(username));
+            if (member is null)
+            {
+                var email = entry["Email"];
+                var password = entry["Password"];
+                if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
+                {
+                    continue;
+                }
+
+                member = await provider.GetRequiredService<IMemberService>()
+                    .RegisterAsync(entry["Name"] ?? username, username, email, password);
+            }
+            else if (member.Memberships.Count > 0)
+            {
+                continue;
+            }
+
+            member.SetAccessRole(role);
+            var groupRole = role > AccessRole.Manager ? AccessRole.Manager : role;
+            var groupNames = entry.GetSection("Groups").GetChildren().Select(group => group.Value).ToList();
+            foreach (var group in allGroups.Where(group => groupNames.Contains(group.Name)))
+            {
+                member.SetGroupRole(group, groupRole);
+            }
+
+            await members.UpdateAsync(member);
+        }
+    }
+
+    /// <summary>
+    /// Runs once, right after the EncryptTaskText migration: tasks saved before encryption existed are plain
+    /// text, so they are encrypted in place. Later, a plain-text value in these columns can only come from a
+    /// change made outside the application, and reading it fails the integrity check on purpose.
+    /// </summary>
+    private static async Task EncryptExistingTasksAsync(EfficiencyDbContext db, AesGcmFieldEncryptor encryptor)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync();
+
+        var rows = new List<(int Id, string Title, string Description)>();
+        await using (var select = db.Database.GetDbConnection().CreateCommand())
+        {
+            select.CommandText = "SELECT id, title, description FROM tasks";
+            select.Transaction = transaction.GetDbTransaction();
+            await using var reader = await select.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+            {
+                rows.Add((reader.GetInt32(0), reader.GetString(1), reader.GetString(2)));
+            }
+        }
+
+        foreach (var (id, title, description) in rows)
+        {
+            var encryptedTitle = encryptor.Encrypt(title, "tasks.title");
+            var encryptedDescription = encryptor.Encrypt(description, "tasks.description");
+            await db.Database.ExecuteSqlAsync(
+                $"UPDATE tasks SET title = {encryptedTitle}, description = {encryptedDescription} WHERE id = {id}");
+        }
+
+        await transaction.CommitAsync();
     }
 
     private static async Task<Member?> SeedOwnerAsync(

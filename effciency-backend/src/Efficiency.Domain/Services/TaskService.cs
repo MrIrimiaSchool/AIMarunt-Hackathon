@@ -29,7 +29,8 @@ public sealed class TaskService(
             groupIds = groupIds is null || groupIds.Contains(groupId.Value) ? [groupId.Value] : [];
         }
 
-        return await tasks.FindAsync(status, assigneeId, groupIds, cancellationToken);
+        var found = await tasks.FindAsync(status, assigneeId, groupIds, cancellationToken);
+        return found.Where(task => task.IsVisibleTo(actor)).ToList();
     }
 
     public async Task<TaskItem> GetByIdAsync(int actorId, int id, CancellationToken cancellationToken = default)

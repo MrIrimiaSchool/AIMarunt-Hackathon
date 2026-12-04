@@ -12,7 +12,7 @@ namespace Efficiency.Api.Controllers;
 [Route("api/members")]
 public sealed class MembersController(IMemberService memberService) : ControllerBase
 {
-    /// <summary>The Owner sees every member; others see themselves and the members of their groups.</summary>
+    /// <summary>The Owner sees every member; others see themselves and members of their groups with the same or a lower role there.</summary>
     [HttpGet]
     public async Task<ActionResult<IEnumerable<MemberResponse>>> GetAll(CancellationToken cancellationToken) =>
         Ok((await memberService.GetAllAsync(User.GetRequiredMemberId(), cancellationToken)).Select(MemberResponse.From));
@@ -22,8 +22,8 @@ public sealed class MembersController(IMemberService memberService) : Controller
         MemberResponse.From(await memberService.GetByIdAsync(User.GetRequiredMemberId(), id, cancellationToken));
 
     /// <summary>
-    /// Creates a member without credentials (e.g. an AI agent) in a group. Humans log in via api/auth/register.
-    /// The Owner can add to any group; a group's Manager only to their group, with a lower role.
+    /// Creates a member without credentials (e.g. an AI agent) in a group. Users who log in are created via
+    /// api/members/users. The Owner can add to any group; a group's Manager only to their group, with a lower role.
     /// </summary>
     [HttpPost]
     [Authorize(Policy = AuthPolicies.GroupAdministrator)]
@@ -31,6 +31,17 @@ public sealed class MembersController(IMemberService memberService) : Controller
     {
         var member = await memberService.CreateAsync(
             User.GetRequiredMemberId(), request.Name, request.Type, request.GroupId, request.Role, cancellationToken);
+        return CreatedAtAction(nameof(GetById), new { id = member.Id }, MemberResponse.From(member));
+    }
+
+    /// <summary>Creates a human user that can log in (Owner only). There is no public sign-up.</summary>
+    [HttpPost("users")]
+    public async Task<ActionResult<MemberResponse>> CreateUser(
+        CreateUserRequest request, CancellationToken cancellationToken)
+    {
+        var member = await memberService.CreateUserAsync(
+            User.GetRequiredMemberId(), request.Name, request.Username, request.Email, request.Password,
+            request.Role, request.GroupId, cancellationToken);
         return CreatedAtAction(nameof(GetById), new { id = member.Id }, MemberResponse.From(member));
     }
 

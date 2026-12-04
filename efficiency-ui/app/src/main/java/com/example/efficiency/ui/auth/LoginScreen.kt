@@ -1,11 +1,8 @@
 package com.example.efficiency.ui.auth
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +27,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -65,7 +61,6 @@ private val FieldShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun LoginRoute(
-    onCreateAccount: () -> Unit,
     viewModel: LoginViewModel = viewModel(factory = AppViewModelProvider.Factory),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -75,7 +70,6 @@ fun LoginRoute(
         onPasswordChange = viewModel::onPasswordChange,
         onTogglePasswordVisibility = viewModel::onTogglePasswordVisibility,
         onLogin = viewModel::onLogin,
-        onCreateAccount = onCreateAccount,
     )
 }
 
@@ -86,7 +80,6 @@ fun LoginScreen(
     onPasswordChange: (String) -> Unit,
     onTogglePasswordVisibility: () -> Unit,
     onLogin: () -> Unit,
-    onCreateAccount: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
     val submit = {
@@ -171,12 +164,7 @@ fun LoginScreen(
             onClick = submit,
         )
 
-        Spacer(Modifier.weight(1f))
         Spacer(Modifier.height(32.dp))
-
-        CreateAccountRow(onCreateAccount = onCreateAccount, enabled = !state.isLoading)
-
-        Spacer(Modifier.height(16.dp))
     }
 }
 
@@ -268,29 +256,6 @@ private fun PrimaryButton(
     }
 }
 
-@Composable
-private fun CreateAccountRow(onCreateAccount: () -> Unit, enabled: Boolean) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(R.string.no_account), color = AuthTextMuted, fontSize = 13.sp)
-        TextButton(
-            onClick = onCreateAccount,
-            enabled = enabled,
-            contentPadding = PaddingValues(horizontal = 4.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.create_account),
-                color = BrandNavy,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
 private fun LoginScreenPreview() {
@@ -301,7 +266,6 @@ private fun LoginScreenPreview() {
             onPasswordChange = {},
             onTogglePasswordVisibility = {},
             onLogin = {},
-            onCreateAccount = {},
         )
     }
 }

@@ -12,19 +12,20 @@ Content-Type: application/json
 ###
 @token = {{login.response.body.accessToken}}
 
-### Register a new human member (access role Member, no group until a Manager or the Owner adds them)
-POST {{baseUrl}}/api/auth/register
-Content-Type: application/json
-
-{ "name": "Ioana Marin", "username": "ioana", "email": "ioana@example.com", "password": "Parola-sigura-1" }
-
 ###
 GET {{baseUrl}}/api/auth/me
 Authorization: Bearer {{token}}
 
-### Owner: every member. Others: themselves and the members of their groups.
+### Owner: every member. Others: themselves and members of their groups with the same or a lower role there.
 GET {{baseUrl}}/api/members
 Authorization: Bearer {{token}}
+
+### Owner only: create a user that can log in (there is no public sign-up). Everyone but an Owner needs a group.
+POST {{baseUrl}}/api/members/users
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Ioana Marin", "username": "ioana", "email": "ioana@example.com", "password": "Parola-sigura-1", "role": "TeamLead", "groupId": 1 }
 
 ### Owner only: organization-wide role (Owner, Manager, TeamLead, Member)
 PUT {{baseUrl}}/api/members/2/access-role
@@ -77,7 +78,7 @@ Content-Type: application/json
 
 { "title": "Analiză plăți client", "description": "Plățile din 2025", "priority": "High", "groupId": 1, "assigneeId": 3 }
 
-### Delegate: only the holder, only to a lower role in the task's group, at most 3 times per task
+### Delegate: only the holder (or the Owner), only to a lower role in the task's group, at most 3 times per task
 PUT {{baseUrl}}/api/tasks/1/assignee
 Authorization: Bearer {{token}}
 Content-Type: application/json

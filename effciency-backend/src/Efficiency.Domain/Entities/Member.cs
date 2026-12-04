@@ -144,9 +144,13 @@ public sealed class Member : IEntity
     /// </summary>
     public AccessRole? RankIn(int groupId) => IsOwner ? AccessRole.Owner : GetGroupRole(groupId);
 
-    /// <summary>The Owner sees everyone; others see themselves and the members of their groups.</summary>
+    /// <summary>
+    /// The Owner sees everyone. Others see themselves and anyone who shares a group with them and holds the
+    /// same or a lower role in that group: a Manager sees Managers and below, a TeamLead sees TeamLeads and below.
+    /// </summary>
     public bool CanSee(Member other) =>
-        IsOwner || other.Id == Id || other._memberships.Any(membership => BelongsTo(membership.GroupId));
+        IsOwner || other.Id == Id || (!other.IsOwner && other._memberships.Any(membership =>
+            GetGroupRole(membership.GroupId) is { } ownRole && membership.Role <= ownRole));
 
     public static string NormalizeUsername(string? username)
     {

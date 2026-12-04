@@ -8,17 +8,14 @@ import kotlinx.coroutines.flow.asStateFlow
 data class Session(
     val accessToken: String,
     val member: MemberDto,
-    val permissions: Set<String>,
-) {
-    fun can(permission: String) = permission in permissions
-}
+)
 
 class SessionManager {
 
     private val _session = MutableStateFlow<Session?>(null)
     val session: StateFlow<Session?> = _session.asStateFlow()
 
-    fun can(permission: String): Boolean = _session.value?.can(permission) == true
+    val currentMember: MemberDto? get() = _session.value?.member
 
     fun start(session: Session) {
         _session.value = session

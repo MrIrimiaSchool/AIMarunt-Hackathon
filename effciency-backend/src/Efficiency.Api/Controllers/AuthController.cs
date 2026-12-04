@@ -18,24 +18,7 @@ public sealed class AuthController(
 {
     private readonly ILogger<AuthController> _logger = logger;
 
-    /// <summary>Creates a human member with the Member access role and no group yet, and returns an access token.</summary>
-    [AllowAnonymous]
-    [HttpPost("register")]
-    public async Task<ActionResult<AuthResponse>> Register(RegisterRequest request, CancellationToken cancellationToken)
-    {
-        // The request is anonymous: name the member for the activity log, also when registration fails.
-        HttpContext.SetActivityMember(request.Username, role: null);
-        var member = await memberService.RegisterAsync(
-            request.Name, request.Username, request.Email, request.Password, cancellationToken);
-        HttpContext.SetActivityMember(member.Username, member.AccessRole.ToString());
-
-        return CreatedAtAction(
-            nameof(MembersController.GetById),
-            "Members",
-            new { id = member.Id },
-            AuthResponse.From(tokenService.CreateToken(member), member));
-    }
-
+    /// <summary>There is no public sign-up: the Owner creates users via api/members/users.</summary>
     [AllowAnonymous]
     [HttpPost("login")]
     public async Task<ActionResult<AuthResponse>> Login(LoginRequest request, CancellationToken cancellationToken)

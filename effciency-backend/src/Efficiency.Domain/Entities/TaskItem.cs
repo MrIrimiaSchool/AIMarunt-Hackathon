@@ -60,9 +60,9 @@ public sealed class TaskItem : IEntity
             throw new DomainException("A completed task cannot be delegated.");
         }
 
-        if (from.Id != Holder.Id)
+        if (from.Id != Holder.Id && !from.IsOwner)
         {
-            throw new ForbiddenException("Only the member who holds the task can delegate it.");
+            throw new ForbiddenException("Only the member who holds the task, or the Owner, can delegate it.");
         }
 
         var fromRank = from.RankIn(Group.Id)
@@ -88,6 +88,22 @@ public sealed class TaskItem : IEntity
 
         _delegations.Add(new TaskDelegation(_delegations.Count + 1, from, to, delegatedAt));
         Assignee = to;
+    }
+
+    /// <summary>
+    /// The Owner sees every task. Everyone sees the tasks they created, hold or took part in delegating.
+    /// Other members of the task's group see it when its holder has the same or a lower role there than they do.
+    /// </summary>
+    public bool IsVisibleTo(Member member)
+    {
+        if (member.IsOwner || member.Id == Holder.Id || member.Id == CreatedBy.Id ||
+            _delegations.Any(delegation => delegation.From.Id == member.Id || delegation.To.Id == member.Id))
+        {
+            return true;
+        }
+
+        var ownRole = member.GetGroupRole(Group.Id);
+        return ownRole is not null && (Holder.RankIn(Group.Id) ?? AccessRole.Member) <= ownRole;
     }
 
     /// <summary>The holder, anyone who handed the task down and the Owner can update its status.</summary>
