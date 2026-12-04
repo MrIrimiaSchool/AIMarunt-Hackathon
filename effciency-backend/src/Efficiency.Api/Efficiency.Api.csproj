@@ -13,8 +13,18 @@
     </PackageReference>
   </ItemGroup>
 
+  <ItemGroup Label="FluentValidation">
+    <PackageReference Include="FluentValidation.DependencyInjectionExtensions" />
+  </ItemGroup>
+
+  <ItemGroup Label="Serilog">
+    <PackageReference Include="Serilog.AspNetCore" />
+    <PackageReference Include="Serilog.Sinks.Console" />
+    <PackageReference Include="Serilog.Sinks.File" />
+    <PackageReference Include="Serilog.Settings.Configuration" />
+  </ItemGroup>
+
   <ItemGroup>
-    <ProjectReference Include="..\Efficiency.Core\Efficiency.Core.csproj" />
     <ProjectReference Include="..\Efficiency.Domain\Efficiency.Domain.csproj" />
     <ProjectReference Include="..\Efficiency.Infrastructure\Efficiency.Infrastructure.csproj" />
   </ItemGroup>

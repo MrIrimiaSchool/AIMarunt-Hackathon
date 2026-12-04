@@ -4,6 +4,7 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Exceptions;
 using Efficiency.Domain.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Domain.Services;
 
@@ -11,9 +12,12 @@ public sealed class TaskService(
     ITaskRepository tasks,
     IMemberRepository members,
     IGroupRepository groups,
-    INotificationRepository notifications,
-    TimeProvider clock) : ITaskService
+    TimeProvider clock,
+    ILogger<TaskService> logger,
+    INotificationRepository notifications) : ITaskService
 {
+    private readonly ILogger<TaskService> _logger = logger;
+
     public async Task<IReadOnlyList<TaskItem>> GetAllAsync(
         int actorId, TaskItemStatus? status, int? assigneeId, int? groupId,
         CancellationToken cancellationToken = default)
@@ -41,12 +45,26 @@ public sealed class TaskService(
         CancellationToken cancellationToken = default)
     {
         var actor = await members.GetActorAsync(actorId, cancellationToken);
-        var group = await groups.GetByIdAsync(groupId, cancellationToken) ?? throw new NotFoundException("Group", groupId);
+        var group = await groups.GetByIdAsync(groupId, cancellationToken);
+        if (group is null)
+        {
+            _logger.LogWarning("Member {ActorId} tried to create a task in group {GroupId}, which was not found.",
+                actorId, groupId);
+            throw new NotFoundException("Group", groupId);
+        }
 
-        var rank = actor.RankIn(groupId)
-            ?? throw new ForbiddenException("You can only create tasks for your own group.");
+        var rank = actor.RankIn(groupId);
+        if (rank is null)
+        {
+            _logger.LogWarning("Member {ActorId} tried to create a task in group {GroupId}, which they do not belong to.",
+                actorId, groupId);
+            throw new ForbiddenException("You can only create tasks for your own group.");
+        }
+
         if (rank < RoleRules.MinTaskCreatorRole)
         {
+            _logger.LogWarning("Member {ActorId}, a {Role} of group {GroupId}, tried to create a task.",
+                actorId, rank, groupId);
             throw new ForbiddenException("Members cannot create tasks.");
         }
 
@@ -79,6 +97,9 @@ public sealed class TaskService(
         var task = await GetVisibleAsync(actor, taskId, cancellationToken);
         if (!task.CanChangeStatus(actor))
         {
+            _logger.LogWarning(
+                "Member {ActorId} tried to change the status of task {TaskId} to {Status} without holding or delegating it.",
+                actorId, taskId, status);
             throw new ForbiddenException("Only the task's holder, the members who delegated it and the Owner can change its status.");
         }
 
@@ -114,13 +135,32 @@ public sealed class TaskService(
 
     private async Task<TaskItem> GetVisibleAsync(Member actor, int id, CancellationToken cancellationToken)
     {
-        var task = await tasks.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Task", id);
-        return task.IsVisibleTo(actor)
-            ? task
-            : throw new ForbiddenException("You can only see tasks held by your role or a lower one in your groups.");
+        var task = await tasks.GetByIdAsync(id, cancellationToken);
+        if (task is null)
+        {
+            _logger.LogWarning("Member {ActorId} asked for task {TaskId}, which was not found.", actor.Id, id);
+            throw new NotFoundException("Task", id);
+        }
+
+        if (!actor.IsOwner && !actor.BelongsTo(task.Group.Id))
+        {
+            _logger.LogWarning("Member {ActorId} tried to see task {TaskId} of group {GroupId}, which they do not belong to.",
+                actor.Id, id, task.Group.Id);
+            throw new ForbiddenException("You can only see the tasks of your own groups.");
+        }
+
+        return task;
     }
 
-    private async Task<Member> GetAssigneeAsync(int memberId, CancellationToken cancellationToken) =>
-        await members.GetByIdAsync(memberId, cancellationToken)
-        ?? throw new DomainException($"Member {memberId} does not exist.");
+    private async Task<Member> GetAssigneeAsync(int memberId, CancellationToken cancellationToken)
+    {
+        var member = await members.GetByIdAsync(memberId, cancellationToken);
+        if (member is null)
+        {
+            _logger.LogWarning("Task assignee {MemberId} was not found.", memberId);
+            throw new DomainException($"Member {memberId} does not exist.");
+        }
+
+        return member;
+    }
 }

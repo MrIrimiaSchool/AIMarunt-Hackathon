@@ -1,11 +1,12 @@
 using Efficiency.Domain.Entities;
 using Efficiency.Domain.Repositories;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Infrastructure.Persistence.Repositories;
 
-public sealed class NotificationRepository(EfficiencyDbContext db)
-    : EfRepository<Notification>(db), INotificationRepository
+public sealed class NotificationRepository(EfficiencyDbContext db, ILogger<NotificationRepository> logger)
+    : EfRepository<Notification>(db, logger), INotificationRepository
 {
     protected override IQueryable<Notification> Query =>
         Db.Notifications

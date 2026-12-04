@@ -1,11 +1,14 @@
 using Efficiency.Api.Auth;
 using Efficiency.Api.Contracts.Members;
 using Efficiency.Domain.Contracts;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Efficiency.Api.Controllers;
 
+/// <summary>Reading is open to every member; the service limits it to themselves and their groups.</summary>
 [ApiController]
+[Authorize]
 [Route("api/members")]
 public sealed class MembersController(IMemberService memberService) : ControllerBase
 {
@@ -23,6 +26,7 @@ public sealed class MembersController(IMemberService memberService) : Controller
     /// api/members/users. The Owner can add to any group; a group's Manager only to their group, with a lower role.
     /// </summary>
     [HttpPost]
+    [Authorize(Policy = AuthPolicies.GroupAdministrator)]
     public async Task<ActionResult<MemberResponse>> Create(CreateMemberRequest request, CancellationToken cancellationToken)
     {
         var member = await memberService.CreateAsync(
@@ -43,6 +47,7 @@ public sealed class MembersController(IMemberService memberService) : Controller
 
     /// <summary>Changes a member's organization-wide role (Owner only).</summary>
     [HttpPut("{id:int}/access-role")]
+    [Authorize(Policy = AuthPolicies.Owner)]
     public async Task<ActionResult<MemberResponse>> SetAccessRole(
         int id, SetRoleRequest request, CancellationToken cancellationToken) =>
         MemberResponse.From(

@@ -4,11 +4,17 @@ using Efficiency.Domain.Entities;
 using Efficiency.Domain.Enums;
 using Efficiency.Domain.Exceptions;
 using Efficiency.Domain.Repositories;
+using Microsoft.Extensions.Logging;
 
 namespace Efficiency.Domain.Services;
 
-public sealed class GroupService(IGroupRepository groups, IMemberRepository members) : IGroupService
+public sealed class GroupService(
+    IGroupRepository groups,
+    IMemberRepository members,
+    ILogger<GroupService> logger) : IGroupService
 {
+    private readonly ILogger<GroupService> _logger = logger;
+
     public async Task<IReadOnlyList<Group>> GetAllAsync(int actorId, CancellationToken cancellationToken = default)
     {
         var actor = await members.GetActorAsync(actorId, cancellationToken);
@@ -41,6 +47,9 @@ public sealed class GroupService(IGroupRepository groups, IMemberRepository memb
         var group = new Group(name, description);
         if (await groups.NameExistsAsync(group.Name, cancellationToken: cancellationToken))
         {
+            _logger.LogWarning(
+                "Member {ActorId} tried to create group {GroupName}, but a group with that name already exists.",
+                actorId, group.Name);
             throw new ConflictException($"Group '{group.Name}' already exists.");
         }
 
@@ -57,6 +66,9 @@ public sealed class GroupService(IGroupRepository groups, IMemberRepository memb
         group.Update(name, description);
         if (await groups.NameExistsAsync(group.Name, exceptId: id, cancellationToken))
         {
+            _logger.LogWarning(
+                "Member {ActorId} tried to rename group {GroupId} to {GroupName}, but a group with that name already exists.",
+                actorId, id, group.Name);
             throw new ConflictException($"Group '{group.Name}' already exists.");
         }
 
@@ -89,6 +101,9 @@ public sealed class GroupService(IGroupRepository groups, IMemberRepository memb
 
         if (!member.IsOwner && member.BelongsTo(groupId) && member.Memberships.Count == 1)
         {
+            _logger.LogWarning(
+                "Member {ActorId} tried to remove member {MemberId} from group {GroupId}, their only group.",
+                actorId, memberId, groupId);
             throw new DomainException(
                 $"Every member must be part of a group: add {member.Name} to another group before removing them from this one.");
         }
@@ -97,22 +112,34 @@ public sealed class GroupService(IGroupRepository groups, IMemberRepository memb
         await members.UpdateAsync(member, cancellationToken);
     }
 
-    private async Task<Group> GetRequiredAsync(int id, CancellationToken cancellationToken) =>
-        await groups.GetByIdAsync(id, cancellationToken) ?? throw new NotFoundException("Group", id);
+    private async Task<Group> GetRequiredAsync(int id, CancellationToken cancellationToken)
+    {
+        var group = await groups.GetByIdAsync(id, cancellationToken);
+        if (group is null)
+        {
+            _logger.LogWarning("Group {GroupId} was not found.", id);
+            throw new NotFoundException("Group", id);
+        }
+
+        return group;
+    }
 
     private async Task EnsureOwnerAsync(int actorId, CancellationToken cancellationToken)
     {
         var actor = await members.GetActorAsync(actorId, cancellationToken);
         if (!actor.IsOwner)
         {
+            _logger.LogWarning("Member {ActorId}, who is not the Owner, tried to create or change a group.", actorId);
             throw new ForbiddenException("Only the Owner can create or change groups.");
         }
     }
 
-    private static void EnsureCanSee(Member actor, Group group)
+    private void EnsureCanSee(Member actor, Group group)
     {
         if (!actor.IsOwner && !actor.BelongsTo(group.Id))
         {
+            _logger.LogWarning("Member {ActorId} tried to see group {GroupId}, which they do not belong to.",
+                actor.Id, group.Id);
             throw new ForbiddenException("You can only see your own groups.");
         }
     }
